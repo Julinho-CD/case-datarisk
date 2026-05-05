@@ -8,18 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.loaders import (
-    load_best_run,
-    load_model_comparison,
-    load_val_predictions_best,
-)
-from app.pages import eda, executive, explainability, modeling, prediction
+from app.loaders import load_best_run, load_model_comparison, load_val_predictions_best
+from app.pages import eda, executive, explainability, modeling, prediction, stability
 
 ENABLE_CUSTOM_CHROME_CSS = False
-
-
-def cast_to_str(x):
-    return x.astype(str)
 
 
 def debug_log(message: str):
@@ -31,7 +23,7 @@ def safe_render(label: str, render_fn, *args, **kwargs):
         return render_fn(*args, **kwargs)
     except Exception as exc:
         debug_log(f"{label} failed: {exc!r}")
-        st.error(f"{label} failed.")
+        st.error(f"Falha ao renderizar: {label}.")
         st.exception(exc)
         return None
 
@@ -101,34 +93,15 @@ def render_style(enabled: bool = False):
 
 def main():
     st.set_page_config(
-        page_title="Datarisk - Delinquency Portfolio App",
+        page_title="Datarisk - Priorização de Inadimplência",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
 
-    if "lang" not in st.session_state:
-        st.session_state.lang = "en"
-
-    def tr(en_text: str, pt_text: str) -> str:
-        return en_text if st.session_state.lang == "en" else pt_text
-
-    def render_language_switcher():
-        col1, col2, col3 = st.columns([8, 1, 1])
-        with col1:
-            st.caption(tr("Language", "Idioma"))
-        if col2.button("English", width="stretch"):
-            st.session_state.lang = "en"
-            st.rerun()
-        if col3.button("Português", width="stretch"):
-            st.session_state.lang = "pt"
-            st.rerun()
-
     debug_log("app started")
 
     render_style(enabled=ENABLE_CUSTOM_CHROME_CSS)
-    render_language_switcher()
-
-    st.title(tr("Datarisk Delinquency App", "App Datarisk de Inadimplência"))
+    st.title("Case Datarisk: Priorização de Risco de Inadimplência")
 
     comparison = None
     best_run = {}
@@ -140,29 +113,27 @@ def main():
         comparison = load_model_comparison()
     except Exception as exc:
         debug_log(f"load_model_comparison failed: {exc!r}")
-        st.error("Failed to load model comparison artifact.")
+        st.error("Não foi possível carregar o artefato de comparação de modelos.")
         st.exception(exc)
 
     try:
         best_run = load_best_run()
     except Exception as exc:
         debug_log(f"load_best_run failed: {exc!r}")
-        st.error("Failed to load best run artifact.")
+        st.error("Não foi possível carregar o artefato da run oficial.")
         st.exception(exc)
 
     try:
         val_pred = load_val_predictions_best()
     except Exception as exc:
         debug_log(f"load_val_predictions_best failed: {exc!r}")
-        st.error("Failed to load validation predictions artifact.")
+        st.error("Não foi possível carregar as predições de validação.")
         st.exception(exc)
 
     if comparison is None or len(comparison) == 0:
         st.warning(
-            tr(
-                "No public benchmark artifact found. Run `python -m src.train` and commit the generated `artifacts/` directory.",
-                "Nenhum artefato público de benchmark foi encontrado. Rode `python -m src.train` e versione a pasta `artifacts/` gerada.",
-            )
+            "Nenhum artefato público de benchmark foi encontrado. Rode `python -m src.train` "
+            "e versione a pasta `artifacts/` gerada."
         )
     else:
         best_run_id = str(best_run.get("run_id", "")).strip()
@@ -191,21 +162,22 @@ def main():
         f"val_pred_loaded={val_pred is not None}"
     )
 
-    safe_render("executive.render_top_summary", executive.render_top_summary, selected_row, val_pred, tr)
+    safe_render("executive.render_top_summary", executive.render_top_summary, selected_row, val_pred)
 
     page_labels = {
-        "executive": tr("Executive", "Executivo"),
-        "eda": tr("Data and exploratory analysis", "Dados e análise exploratória"),
-        "modeling": tr("Modeling", "Modelagem"),
-        "explainability": tr("Explainability", "Explicabilidade"),
-        "prediction": tr("Prediction", "Predição"),
+        "executive": "Visão Executiva",
+        "eda": "EDA / Exploração dos Dados",
+        "modeling": "Modelagem",
+        "stability": "Estabilidade por Segmento",
+        "explainability": "Explicabilidade",
+        "prediction": "Predição / Simulação",
     }
 
     if "active_page" not in st.session_state:
         st.session_state.active_page = "executive"
 
     active_page = st.radio(
-        tr("Section", "Seção"),
+        "Seção",
         options=list(page_labels.keys()),
         format_func=lambda key: page_labels[key],
         horizontal=True,
@@ -216,15 +188,12 @@ def main():
     debug_log(f"active_page={active_page}")
 
     page_dispatch = {
-        "executive": ("executive.render_page", executive.render_page, (selected_row, comparison, val_pred, tr)),
-        "eda": ("eda.render_page", eda.render_page, (selected_row, selected_run_id, tr)),
-        "modeling": (
-            "modeling.render_page",
-            modeling.render_page,
-            (comparison, selected_row, tr),
-        ),
-        "explainability": ("explainability.render_page", explainability.render_page, (comparison, selected_row, tr)),
-        "prediction": ("prediction.render_page", prediction.render_page, (selected_row, tr)),
+        "executive": ("executive.render_page", executive.render_page, (selected_row, comparison, val_pred)),
+        "eda": ("eda.render_page", eda.render_page, (selected_row, selected_run_id)),
+        "modeling": ("modeling.render_page", modeling.render_page, (comparison, selected_row)),
+        "stability": ("stability.render_page", stability.render_page, (selected_row,)),
+        "explainability": ("explainability.render_page", explainability.render_page, (comparison, selected_row)),
+        "prediction": ("prediction.render_page", prediction.render_page, (selected_row,)),
     }
 
     page_label, page_fn, page_args = page_dispatch[active_page]

@@ -2,7 +2,14 @@ import importlib
 import json
 from py_compile import compile as py_compile
 
-from src.config import FIG_RUNS_DIR, METRICS_DIR, MODEL_COMPARISON_PATH, PROJECT_ROOT
+from src.config import (
+    ARTIFACTS_DIR,
+    BEST_MODEL_ARTIFACT_PATH,
+    METRICS_DIR,
+    MODEL_COMPARISON_PATH,
+    PROJECT_ROOT,
+    VAL_PREDICTIONS_BEST_ARTIFACT_PATH,
+)
 from src.data_access import check_official_data_availability, load_processed_datasets
 
 
@@ -13,7 +20,9 @@ def check_imports():
         "src.train",
         "src.evaluate",
         "src.predict",
+        "src.portfolio_metrics",
         "app.loaders",
+        "app.pages.stability",
     ]:
         importlib.import_module(module_name)
 
@@ -31,19 +40,21 @@ def check_artifacts():
         METRICS_DIR / "best_run.json",
         METRICS_DIR / "validation_metrics.json",
         MODEL_COMPARISON_PATH,
+        BEST_MODEL_ARTIFACT_PATH,
+        VAL_PREDICTIONS_BEST_ARTIFACT_PATH,
+        ARTIFACTS_DIR / "baseline_comparison.csv",
+        ARTIFACTS_DIR / "threshold_analysis.csv",
+        ARTIFACTS_DIR / "calibration_curve.csv",
+        ARTIFACTS_DIR / "calibration_metrics.json",
+        ARTIFACTS_DIR / "segment_metrics.csv",
     ]
     for path in required_files:
         if not path.exists():
             raise FileNotFoundError(f"Required project artifact is missing: {path}")
 
     best_run = json.loads((METRICS_DIR / "best_run.json").read_text(encoding="utf-8"))
-    run_id = str(best_run["run_id"]).strip()
-    for path in [
-        FIG_RUNS_DIR / run_id / "top_features.json",
-        METRICS_DIR / "runs" / f"val_predictions_{run_id}.csv",
-    ]:
-        if not path.exists():
-            raise FileNotFoundError(f"Best-run artifact is missing: {path}")
+    if not str(best_run.get("run_id", "")).strip():
+        raise ValueError("Best-run artifact does not include a run_id.")
 
 
 def check_app_entrypoint():

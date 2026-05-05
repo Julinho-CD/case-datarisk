@@ -103,3 +103,70 @@ def story_chart_categorical(agg: pd.DataFrame, feature: str):
         )
         .properties(height=260)
     )
+
+
+def labeled_boxplot_chart(
+    df: pd.DataFrame,
+    group_col: str,
+    value_col: str,
+    group_title: str | None = None,
+    value_title: str | None = None,
+    sort: list[str] | None = None,
+    height: int = 260,
+    group_axis: alt.Axis = AXIS_X,
+):
+    if df.empty:
+        return alt.Chart(pd.DataFrame())
+
+    stats = (
+        df.groupby(group_col, observed=False)[value_col]
+        .agg(
+            min="min",
+            q1=lambda s: s.quantile(0.25),
+            median="median",
+            q3=lambda s: s.quantile(0.75),
+            max="max",
+        )
+        .reset_index()
+    )
+
+    base = alt.Chart(stats).encode(
+        x=alt.X(f"{group_col}:N", title=group_title, sort=sort, axis=group_axis),
+    )
+
+    whisker = base.mark_rule(color=PALETTE["gray"], strokeWidth=2).encode(
+        y=alt.Y("min:Q", title=value_title or value_col),
+        y2="max:Q",
+    )
+
+    box = base.mark_bar(size=42, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+        y="q1:Q",
+        y2="q3:Q",
+        color=alt.Color(f"{group_col}:N", legend=None, scale=alt.Scale(range=[PALETTE["blue"], PALETTE["orange"], PALETTE["teal"], PALETTE["green"], PALETTE["gray"]])),
+    )
+
+    median = base.mark_tick(color="white", thickness=3, size=42).encode(y="median:Q")
+
+    label_specs = [
+        ("min", -34, 12),
+        ("q1", -34, -2),
+        ("median", 34, -2),
+        ("q3", 34, -2),
+        ("max", 34, -12),
+    ]
+
+    label_layers = []
+    for stat_name, dx, dy in label_specs:
+        label_layers.append(
+            base.mark_text(fontSize=10, dx=dx, dy=dy, color="#E2E8F0")
+            .encode(
+                y=f"{stat_name}:Q",
+                text=alt.Text(f"{stat_name}:Q", format=",.2f"),
+            )
+        )
+
+    chart = whisker + box + median
+    for layer in label_layers:
+        chart += layer
+
+    return chart.properties(height=height)

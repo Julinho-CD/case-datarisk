@@ -1,145 +1,178 @@
-# Datarisk Junior Data Scientist Case - Portfolio Extension
+# Case Datarisk - Priorização de Risco de Inadimplência
 
-This repository extends the original Datarisk Junior Data Scientist technical challenge into a portfolio-ready project with a bilingual Streamlit app, business decision framing, MLflow-based model loading, and a public-demo data strategy.
+App publicado: <https://case-datarisk-jdfxfrycsxjsqij3ghcvva.streamlit.app/>
 
-## Original Challenge
+Projeto de portfólio para vaga de Cientista de Dados Júnior. A solução transforma dados cadastrais, financeiros e históricos de pagamento em um score para priorizar clientes ou faturas com maior risco de inadimplência de 5 ou mais dias.
 
-- Official challenge repository: <https://github.com/datarisk-io/datarisk-case-ds-junior>
-- Predictions must be generated for every record in `base_pagamentos_teste.csv`.
-- In the challenge, delinquency is defined as a payment made `5` or more days after its due date.
-- The original submission came first. This repository is the portfolio extension built on top of that solution.
+O objetivo não é automatizar uma decisão de crédito. O modelo apoia uma fila priorizada de cobrança, revisão de risco ou acompanhamento preventivo, com revisão humana e ajuste de threshold conforme capacidade operacional.
 
-## Public Data Policy
+## Como avaliar este projeto em 2 minutos
 
-This repository does not redistribute the original challenge data.
+1. Acesse o app publicado.
+2. Leia a Visão Executiva.
+3. Compare o modelo com o baseline de negócio.
+4. Veja o trade-off operacional do threshold.
+5. Abra a análise de estabilidade por segmento.
+6. Consulte o Model Card e as limitações.
 
-- Source of truth for raw data: the official Datarisk repository.
-- Public app mode: raw CSVs are downloaded at runtime from the official source.
-- Local compatibility: if you already have the official CSVs under `data/raw/`, the project will use them first.
-- Download cache: files are cached under `.cache/` to avoid repeated downloads.
+## Case Study
 
-See `data/README.md` for the expected local structure.
+### Contexto de negócio
 
-## Official Portfolio Artifact
+Empresas que operam crédito, cobrança ou relacionamento precisam decidir onde concentrar esforço. Sem priorização por risco, a equipe pode gastar tempo com casos de baixa urgência e deixar faturas de maior risco sem ação.
 
-The repository is intentionally consolidated around one official final run:
+### Objetivo
 
-- Final model: `Random Forest`
-- Variant: `No SMOTE`
-- Official run ID: `56e3d7b850c24eb78a05b2a232f30fd5`
-- Selection metric: `PR-AUC`
-- PR-AUC: `0.7308`
-- ROC-AUC: `0.9598`
-- Recommended threshold: `0.20`
-- Precision at threshold: `0.6352`
-- Recall at threshold: `0.7411`
-- Positive rate at threshold: `0.0777`
+Criar uma solução end-to-end para estimar risco de atraso de 5+ dias e ordenar casos por prioridade operacional.
 
-## What The Project Demonstrates
+### Abordagem
 
-- End-to-end machine learning workflow in Python.
-- Temporal validation and benchmark comparison.
-- Threshold tuning tied to operational trade-offs.
-- Business communication for recruiters, technical reviewers, and managers.
-- Streamlit application ready for public demonstration.
+O projeto cobre ingestão de dados públicos do case, engenharia de features, treinamento supervisionado, comparação de modelos, explicabilidade, análise de threshold, baseline de negócio, calibração inicial, estabilidade por segmento e app Streamlit.
 
-## Public Demo Mode
+### Resultado
 
-The app is structured for public deployment:
+O modelo oficial é uma Random Forest sem SMOTE, selecionada por PR-AUC. Ele supera um baseline simples baseado em histórico de atraso e permite ajustar o volume da fila pelo threshold.
 
-- raw data is downloaded from the official Datarisk repository at runtime;
-- processed tables are cached locally after the first load;
-- precomputed benchmark and explainability artifacts from this repository are reused;
-- no retraining is required in the deployment environment;
-- model binaries are expected to come from MLflow for the full prediction experience.
+### Decisão operacional
 
-## Run Locally
+O threshold recomendado é `0.30`. Nesse ponto, a fila cobre cerca de `8,0%` dos casos de validação, com precisão `0.6469` e recall `0.7332`.
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python -m src.make_dataset
-python -m src.train
-python -m src.evaluate
-```
+### Limitações
 
-Run the app:
+A validação oficial atual é um holdout estratificado 80/20, não uma validação temporal. O score deve ser interpretado principalmente como ranking; leitura como probabilidade absoluta exige monitoramento e recalibração.
 
-```bash
-streamlit run streamlit_app.py
-```
+### O que eu faria em produção
 
-Optional environment variables:
+- Monitorar drift de dados e qualidade dos campos de entrada.
+- Monitorar performance por safra e por segmento.
+- Recalibrar o score periodicamente se ele for usado como probabilidade.
+- Revisar o threshold conforme capacidade operacional e custo dos erros.
+- Registrar decisões, ações tomadas e resultado operacional.
+- Evitar uso automático sem revisão humana.
 
-```bash
-set DATARISK_DATA_SOURCE=auto
-set DATARISK_DATA_REFRESH=0
-set MLFLOW_TRACKING_URI=http://YOUR_MLFLOW_HOST:5000
-set MLFLOW_EXPERIMENT_NAME=datarisk-inadimplencia
-```
+## Principais resultados da Versão 2
 
-## Deploy To Streamlit Community Cloud
+- Modelo oficial: `Random Forest`, sem SMOTE.
+- Target: `PROBABILIDADE_INADIMPLENCIA`, positivo para atraso `>= 5` dias.
+- Validação oficial: holdout estratificado 80/20, com CV complementar.
+- Limitação documentada: ainda não há validação temporal oficial.
+- Métrica de seleção: `PR-AUC`, mais informativa para classe positiva minoritária.
+- PR-AUC: `0.7333`.
+- ROC-AUC: `0.9562`.
+- Threshold recomendado: `0.30`.
+- F1 no threshold: `0.6874`.
+- Precisão no threshold: `0.6469`.
+- Recall no threshold: `0.7332`.
+- Baseline de negócio: histórico de atraso anterior.
+- PR-AUC do baseline: `0.3131`.
+- Lift de PR-AUC vs baseline: `2.34x`.
+- Brier Score: `0.0329`.
+- Análise por segmento: safra, faixa de score, faixa de valor, porte, histórico de atraso e segmento industrial.
 
-- Main app file: `streamlit_app.py`
-- Python runtime: `runtime.txt` -> `python-3.11`
-- Dependencies: `requirements.txt`
-- Sanity check command: `python -m src.sanity_check`
+## Por que PR-AUC
 
-Recommended deployment flow:
+A base é desbalanceada: a classe positiva é minoria. Em cenários assim, ROC-AUC pode parecer muito alta mesmo quando o modelo ainda tem dificuldade para capturar os casos raros. PR-AUC foca a relação entre precisão e recall da classe positiva, por isso conversa melhor com a pergunta de negócio: entre os casos priorizados, quantos realmente atrasam e quantos dos atrasos o modelo consegue cobrir?
 
-1. Push this repository to GitHub.
-2. In Streamlit Community Cloud, create a new app from the repository.
-3. Select `streamlit_app.py` as the entrypoint.
-4. Add `MLFLOW_TRACKING_URI` and, if needed, `MLFLOW_MODEL_URI` in the app secrets or environment settings.
-5. Deploy and validate the app pages after the first data download completes.
+Precision indica a qualidade da fila acionada. Recall indica a cobertura dos inadimplentes. O threshold controla o esforço operacional: menor threshold aumenta cobertura e volume; maior threshold reduz a fila, mas deixa mais casos de risco fora da ação.
 
-## Public App Link
+## O que este projeto demonstra
 
-Add the public demo link here once available:
+- Formulação de problema de negócio.
+- Engenharia de features com cuidado contra leakage.
+- Modelagem supervisionada para dados desbalanceados.
+- Comparação com baseline de negócio.
+- Avaliação por PR-AUC, precision, recall e F1.
+- Escolha e comunicação de threshold operacional.
+- Calibração inicial e interpretação responsável do score.
+- Análise de estabilidade por segmento.
+- Explicabilidade sem confundir associação com causalidade.
+- Deploy demonstrativo com Streamlit.
+- Limpeza de artefatos e documentação de reprodutibilidade.
 
-- `Streamlit Demo: <add-your-link-here>`
-
-## Sanity Check Before Deploy
-
-```bash
-python -m src.sanity_check
-```
-
-The script validates:
-
-- core imports;
-- official Datarisk data availability;
-- readability of required project artifacts;
-- basic Streamlit entrypoint compilation.
-
-## Repository Structure For Deploy
+## Estrutura
 
 ```text
 .
-+-- app/
-+-- data/
-|   +-- README.md
-+-- docs/
-+-- models/
-+-- notebooks/
-+-- reports/
-+-- src/
-+-- tests/
++-- app/                  # Streamlit app e páginas
++-- artifacts/            # Artefatos públicos pequenos usados pelo app
++-- data/                 # README de dados; CSVs brutos não são versionados
++-- docs/                 # Documentação, releases e auditoria
++-- notebooks/            # Notebooks exploratórios
++-- reports/              # Métricas e figuras oficiais
++-- src/                  # Pipeline de dados, treino, avaliação e predição
++-- tests/                # Testes automatizados
++-- MODEL_CARD.md
++-- Makefile
 +-- requirements.txt
-+-- runtime.txt
 +-- streamlit_app.py
 ```
 
-## Risks To Review Before Publishing
+## Dados
 
-- Public demo prediction requires MLflow connectivity if you want the scoring page fully active.
-- First load in Streamlit Cloud will be slower because the raw data is downloaded and cached.
-- If the official Datarisk repository changes file names or paths, the remote loader must be updated.
+Este repositório não redistribui os CSVs originais do case. O app e o pipeline tentam usar arquivos locais em `data/raw/`; caso não existam, baixam os arquivos públicos do repositório oficial da Datarisk e usam cache local em `.cache/`.
 
-## Additional Documents
+Fonte oficial do case: <https://github.com/datarisk-io/datarisk-case-ds-junior>
 
-- English model card: `MODEL_CARD.md`
-- Portuguese model card: `MODEL_CARD.pt-BR.md`
-- Executive summary in English: `docs/executive_summary.md`
-- Executive summary in Portuguese: `docs/executive_summary.pt-BR.md`
+## Como rodar localmente
+
+Linux/macOS:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m compileall .
+pytest -q
+python -m src.sanity_check
+streamlit run streamlit_app.py
+```
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m compileall .
+pytest -q
+python -m src.sanity_check
+streamlit run streamlit_app.py
+```
+
+Atalhos:
+
+```bash
+make install
+make test
+make sanity
+make app
+make clean
+```
+
+## Como reproduzir artefatos
+
+```bash
+python -m src.make_dataset
+python -m src.train
+python -m src.portfolio_metrics
+python -m src.evaluate
+```
+
+O histórico completo de MLflow não fica versionado. Para portfólio, o repositório mantém apenas métricas oficiais, gráficos principais, comparação final, predições de validação e o modelo público necessário para a demo.
+
+## Screenshots
+
+Os placeholders de imagens estão documentados em `docs/images/README.md`. Ao publicar a versão final do app, substitua os placeholders por:
+
+- `docs/images/app_executive.png`
+- `docs/images/app_modeling.png`
+- `docs/images/app_prediction.png`
+
+## Documentos
+
+- Model Card: `MODEL_CARD.md`
+- Artefatos: `docs/artifacts.md`
+- Resumo executivo: `docs/executive_summary.md`
+- Auditoria de limpeza: `docs/maintenance/cleanup_audit.md`
+- Release V2: `docs/releases/v2.md`
+- Release V3: `docs/releases/v3.md`

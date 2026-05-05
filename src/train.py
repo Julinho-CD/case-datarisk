@@ -4,7 +4,7 @@ Train and compare models (with local MLflow tracking).
 This script:
 - loads processed datasets from the central data access layer
 - builds consistent features for train/test
-- performs temporal validation (last 2 monthly cohorts)
+- performs a stratified 80/20 holdout on the labeled development base
 - trains multiple models (LogReg, RandomForest, LightGBM) and applies SMOTE only to LogReg/RF when it makes sense
 - logs everything to local MLflow
 - exports artifacts to reports/ for Streamlit
@@ -17,7 +17,7 @@ Run:
 import json
 import os
 import shutil
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -32,6 +32,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from sklearn.compose import ColumnTransformer
+from sklearn.base import clone
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
     average_precision_score,
@@ -41,7 +42,7 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, OrdinalEncoder, StandardScaler
 
@@ -54,6 +55,7 @@ from imblearn.pipeline import Pipeline as ImbPipeline
 
 from src.config import (
     ARTIFACTS_DIR,
+    ARTIFACTS_RUNS_DIR,
     FIG_DIR,
     FIG_RUNS_DIR,
     METRICS_DIR,
@@ -75,7 +77,8 @@ from src.public_artifacts import export_public_artifacts
 # ---------------------------
 # Training config
 # ---------------------------
-N_VAL_SAFRAS = 2
+HOLDOUT_TEST_SIZE = 0.20
+SPLIT_STRATEGY = "stratified_holdout_80_20"
 RUN_CV = True          # 3-fold CV on train (non-temporal) for stability; disable if needed for speed
 CV_SPLITS = 3
 BEST_SELECTION_METRIC = "pr_auc"  # "pr_auc" (recommended for imbalance) or "roc_auc"
@@ -128,15 +131,22 @@ def load_processed_csv():
 # ---------------------------
 # Split / Preprocess
 # ---------------------------
-def temporal_split(df: pd.DataFrame, n_val_safras: int = 2):
-    safras = sorted(df["SAFRA_REF"].dropna().unique())
-    if len(safras) <= n_val_safras:
-        raise ValueError(
-            f"Too few monthly cohorts ({len(safras)}) for temporal split with n_val_safras={n_val_safras}."
-        )
-    val_safras = safras[-n_val_safras:]
-    is_val = df["SAFRA_REF"].isin(val_safras)
-    return df.loc[~is_val].copy(), df.loc[is_val].copy(), val_safras
+def stratified_holdout_split(
+    df: pd.DataFrame,
+    target_col: str,
+    test_size: float,
+    seed: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    train_idx, test_idx = train_test_split(
+        df.index,
+        test_size=test_size,
+        random_state=seed,
+        shuffle=True,
+        stratify=df[target_col].astype(int),
+    )
+    train_df = df.loc[train_idx].copy().reset_index(drop=True)
+    test_df = df.loc[test_idx].copy().reset_index(drop=True)
+    return train_df, test_df
 
 
 def select_features(train_df: pd.DataFrame, test_df: pd.DataFrame) -> List[str]:
@@ -293,7 +303,7 @@ def cv_scores(
 ) -> Tuple[float, float]:
     """
     Simple CV (non-temporal) to stabilize benchmark estimates.
-    Note: the final holdout is temporal; this CV is only complementary.
+    Note: the final holdout is stratified; this CV is only complementary.
     """
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     roc_scores = []
@@ -380,6 +390,12 @@ def save_feature_importance(
     plt.close()
 
     top_list = [{"feature": top_features[i], "importance": float(top_values[i])} for i in range(len(top_features))]
+    (
+        pd.DataFrame(top_list)
+        .assign(rank=lambda df: range(1, len(df) + 1))
+        .loc[:, ["rank", "feature", "importance"]]
+        .to_csv(out_dir / "feature_importance.csv", index=False)
+    )
     (out_dir / "top_features.json").write_text(json.dumps(top_list, indent=2), encoding="utf-8")
     return top_list
 
@@ -483,6 +499,7 @@ def build_model_grid(seed: int, enable_smote_variants: bool) -> List[Dict[str, A
 
 
 def build_pipeline(num_cols: List[str], cat_cols: List[str], estimator: Any, use_smote: bool, seed: int):
+    estimator = clone(estimator)
     if use_smote:
         pre_smote = build_smote_input_preprocessor(num_cols, cat_cols)
         n_num, n_cat = len(num_cols), len(cat_cols)
@@ -503,6 +520,26 @@ def model_title(model_key: str) -> str:
     }.get(model_key, model_key)
 
 
+def split_summary(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict[str, float | int | str]:
+    total_rows = len(train_df) + len(test_df)
+    train_share = float(len(train_df) / total_rows) if total_rows else 0.0
+    test_share = float(len(test_df) / total_rows) if total_rows else 0.0
+    train_positive_rate = float(train_df[TARGET_COL].astype(int).mean()) if len(train_df) else 0.0
+    test_positive_rate = float(test_df[TARGET_COL].astype(int).mean()) if len(test_df) else 0.0
+
+    return {
+        "split_strategy": SPLIT_STRATEGY,
+        "split_test_size": float(HOLDOUT_TEST_SIZE),
+        "n_total_labeled": int(total_rows),
+        "n_train": int(len(train_df)),
+        "n_test": int(len(test_df)),
+        "train_share": train_share,
+        "test_share": test_share,
+        "train_positive_rate": train_positive_rate,
+        "test_positive_rate": test_positive_rate,
+    }
+
+
 # ---------------------------
 # Main
 # ---------------------------
@@ -511,6 +548,8 @@ def main():
     if export_local_models:
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
         MODELS_RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_RUNS_DIR.mkdir(parents=True, exist_ok=True)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     FIG_RUNS_DIR.mkdir(parents=True, exist_ok=True)
     METRICS_DIR.mkdir(parents=True, exist_ok=True)
@@ -518,23 +557,29 @@ def main():
 
     setup_mlflow_local()
 
-    train_raw, test_raw = load_processed_csv()
-    train_fe, test_fe = build_features(train_raw, test_raw)
+    labeled_raw, official_test_raw = load_processed_csv()
 
-    if TARGET_COL not in train_fe.columns:
+    if TARGET_COL not in labeled_raw.columns:
         raise ValueError(f"Target {TARGET_COL} not found in train. Run `python -m src.make_dataset`.")
 
+    train_raw, test_raw = stratified_holdout_split(
+        labeled_raw,
+        target_col=TARGET_COL,
+        test_size=HOLDOUT_TEST_SIZE,
+        seed=RANDOM_SEED,
+    )
+    split_info = split_summary(train_raw, test_raw)
+
+    train_fe, test_fe = build_features(train_raw, test_raw)
     features = select_features(train_fe, test_fe)
     num_cols, cat_cols = infer_column_groups(features)
-    # Temporal holdout
-    train_df, val_df, val_safras = temporal_split(train_fe, n_val_safras=N_VAL_SAFRAS)
-    X_tr, y_tr = train_df[features], train_df[TARGET_COL].astype(int)
-    X_val, y_val = val_df[features], val_df[TARGET_COL].astype(int)
+    X_tr, y_tr = train_fe[features], train_fe[TARGET_COL].astype(int)
+    X_test, y_test = test_fe[features], test_fe[TARGET_COL].astype(int)
 
     enable_smote_variants = should_enable_smote(y_tr)
     grid = build_model_grid(RANDOM_SEED, enable_smote_variants=enable_smote_variants)
     comparison_rows: List[Dict[str, Any]] = []
-    trained_pipelines: Dict[str, Any] = {}
+    run_configs: Dict[str, Dict[str, Any]] = {}
     val_prediction_frames: Dict[str, pd.DataFrame] = {}
     feature_importance_tables: Dict[str, List[Dict[str, float]]] = {}
     print(f"SMOTE variants enabled for LogReg/RF: {int(enable_smote_variants)}")
@@ -550,15 +595,15 @@ def main():
 
             pipe = build_pipeline(num_cols, cat_cols, est, use_smote, RANDOM_SEED)
 
-            # Fit + temporal validation
+            # Fit + holdout evaluation
             pipe.fit(X_tr, y_tr)
-            val_prob = pipe.predict_proba(X_val)[:, 1]
+            test_prob = pipe.predict_proba(X_test)[:, 1]
 
-            roc_auc = float(roc_auc_score(y_val, val_prob))
-            pr_auc = float(average_precision_score(y_val, val_prob))
-            f1_05 = float(f1_score(y_val, (val_prob >= 0.5).astype(int)))
-            best_thr, f1_best = best_threshold_by_f1(y_val.values, val_prob)
-            best_stats = metrics_at_threshold(y_val.values, val_prob, best_thr)
+            roc_auc = float(roc_auc_score(y_test, test_prob))
+            pr_auc = float(average_precision_score(y_test, test_prob))
+            f1_05 = float(f1_score(y_test, (test_prob >= 0.5).astype(int)))
+            best_thr, f1_best = best_threshold_by_f1(y_test.values, test_prob)
+            best_stats = metrics_at_threshold(y_test.values, test_prob, best_thr)
 
             cv_roc, cv_pr = None, None
             if RUN_CV:
@@ -586,21 +631,26 @@ def main():
             run_val_pred_path = METRICS_RUNS_DIR / f"val_predictions_{run_id}.csv"
             run_val_predictions_df = pd.DataFrame(
                 {
-                    "y_true": y_val.values.astype(int),
-                    "y_prob": val_prob.astype(float),
-                    "SAFRA_REF": val_df["SAFRA_REF"].astype(str).values,
+                    "y_true": y_test.values.astype(int),
+                    "y_prob": test_prob.astype(float),
+                    "SAFRA_REF": test_fe["SAFRA_REF"].astype(str).values,
                 }
             )
             run_val_predictions_df.to_csv(run_val_pred_path, index=False)
+            public_run_dir = ARTIFACTS_RUNS_DIR / run_id
+            public_run_dir.mkdir(parents=True, exist_ok=True)
+            run_val_predictions_df.to_csv(public_run_dir / "val_predictions.csv", index=False)
 
             # Artifacts per run
-            save_curves(y_val.values, val_prob, run_fig_dir)
-            save_confusion_matrix(y_val.values, val_prob, best_thr, run_fig_dir)
+            save_curves(y_test.values, test_prob, run_fig_dir)
+            save_confusion_matrix(y_test.values, test_prob, best_thr, run_fig_dir)
 
             pre_name = "pre_model" if use_smote else "pre"
             feature_names = get_feature_names(pipe.named_steps[pre_name])
             title = f"Feature Importance ({model_title(mkey)})"
             top_features = save_feature_importance(pipe, feature_names, run_fig_dir, title=title, top_n=20)
+            shutil.copyfile(run_fig_dir / "feature_importance.csv", public_run_dir / "feature_importance.csv")
+            shutil.copyfile(run_fig_dir / "top_features.json", public_run_dir / "top_features.json")
 
             # Optional local export (disabled by default to keep repo lightweight).
             run_model_path: Optional[Path] = None
@@ -616,9 +666,10 @@ def main():
                     "use_smote": int(use_smote),
                     "smote_variants_enabled": int(enable_smote_variants),
                     "seed": int(RANDOM_SEED),
-                    "val_safras": ",".join([str(x) for x in val_safras]),
-                    "n_train": int(len(train_df)),
-                    "n_val": int(len(val_df)),
+                    "split_strategy": SPLIT_STRATEGY,
+                    "split_test_size": float(HOLDOUT_TEST_SIZE),
+                    "n_train": int(split_info["n_train"]),
+                    "n_test": int(split_info["n_test"]),
                     "n_features": int(len(features)),
                 }
             )
@@ -671,12 +722,13 @@ def main():
                 "positive_rate_best_threshold": run_metrics.positive_rate_best_threshold,
                 "cv_roc_auc_mean": run_metrics.cv_roc_auc_mean,
                 "cv_pr_auc_mean": run_metrics.cv_pr_auc_mean,
+                **split_info,
                 "run_fig_dir": to_project_relative(run_fig_dir),
                 "run_val_pred_path": to_project_relative(run_val_pred_path),
                 "run_model_path": (to_project_relative(run_model_path) if run_model_path is not None else ""),
             }
             comparison_rows.append(row)
-            trained_pipelines[run_id] = pipe
+            run_configs[run_id] = {"model_key": mkey, "use_smote": use_smote, "estimator": est}
             val_prediction_frames[run_id] = run_val_predictions_df
             feature_importance_tables[run_id] = top_features
 
@@ -698,11 +750,23 @@ def main():
     best = comp.iloc[0].to_dict()
     best_run_id = best["run_id"]
 
-    # Optional local fallback model
-    best_model_ref = str(best.get("run_model_path", "")).strip()
-    if export_local_models and best_model_ref:
-        best_model_path = from_project_path(best_model_ref)
-        joblib.dump(joblib.load(best_model_path), MODEL_PATH)
+    # Refit the winning configuration on the full labeled development base for public scoring.
+    full_train_fe, official_test_fe = build_features(labeled_raw, official_test_raw)
+    full_features = select_features(full_train_fe, official_test_fe)
+    full_num_cols, full_cat_cols = infer_column_groups(full_features)
+    best_cfg = run_configs[best_run_id]
+    best_full_model = build_pipeline(
+        full_num_cols,
+        full_cat_cols,
+        best_cfg["estimator"],
+        bool(best_cfg["use_smote"]),
+        RANDOM_SEED,
+    )
+    best_full_model.fit(full_train_fe[full_features], full_train_fe[TARGET_COL].astype(int))
+
+    if export_local_models:
+        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        joblib.dump(best_full_model, MODEL_PATH)
 
     # Copy best artifacts to reports/figures (shortcut)
     best_fig_dir = from_project_path(str(best["run_fig_dir"]))
@@ -737,7 +801,7 @@ def main():
         "smote_variants_enabled": int(enable_smote_variants),
         "smote_policy": "SMOTE only for Logistic Regression and Random Forest when there is relevant imbalance.",
         "selection_metric": BEST_SELECTION_METRIC,
-        "val_safras": [str(x) for x in val_safras],
+        **split_info,
         "n_models_tested": int(len(comp)),
     }
     (METRICS_DIR / "model_info.json").write_text(json.dumps(model_info, indent=2), encoding="utf-8")
@@ -759,7 +823,7 @@ def main():
         "cv_pr_auc_mean": None if pd.isna(best.get("cv_pr_auc_mean")) else float(best.get("cv_pr_auc_mean")),
         "selection_metric": BEST_SELECTION_METRIC,
         "is_best": True,
-        "val_safras": [str(x) for x in val_safras],
+        **split_info,
     }
     (METRICS_DIR / "best_run.json").write_text(json.dumps(best_run_payload, indent=2), encoding="utf-8")
 
@@ -769,7 +833,7 @@ def main():
         val_predictions_df=val_prediction_frames[best_run_id],
         feature_importance_df=feature_importance_tables.get(best_run_id, []),
         best_fig_dir=best_fig_dir,
-        best_model=trained_pipelines.get(best_run_id),
+        best_model=best_full_model,
     )
 
     # Mark best run in MLflow (tag)

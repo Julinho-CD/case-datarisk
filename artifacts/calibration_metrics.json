@@ -1,0 +1,4 @@
+{
+  "brier_score": 0.03291948606715609,
+  "interpretation": "O score e util principalmente para ranking e priorizacao. A leitura como probabilidade absoluta deve ser feita com cautela e exigiria monitoramento e recalibracao em producao."
+}

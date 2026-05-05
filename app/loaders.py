@@ -14,6 +14,9 @@ ARTIFACTS_DIR = cfg.ARTIFACTS_DIR
 ARTIFACTS_RUNS_DIR = getattr(cfg, "ARTIFACTS_RUNS_DIR", ARTIFACTS_DIR / "runs")
 BEST_MODEL_ARTIFACT_PATH = cfg.BEST_MODEL_ARTIFACT_PATH
 BEST_RUN_ARTIFACT_PATH = cfg.BEST_RUN_ARTIFACT_PATH
+BASELINE_COMPARISON_ARTIFACT_PATH = cfg.BASELINE_COMPARISON_ARTIFACT_PATH
+CALIBRATION_CURVE_ARTIFACT_PATH = cfg.CALIBRATION_CURVE_ARTIFACT_PATH
+CALIBRATION_METRICS_ARTIFACT_PATH = cfg.CALIBRATION_METRICS_ARTIFACT_PATH
 FEATURE_IMPORTANCE_CSV_ARTIFACT_PATH = cfg.FEATURE_IMPORTANCE_CSV_ARTIFACT_PATH
 FEATURE_IMPORTANCE_PNG_ARTIFACT_PATH = cfg.FEATURE_IMPORTANCE_PNG_ARTIFACT_PATH
 FIG_RUNS_DIR = getattr(cfg, "FIG_RUNS_DIR", (cfg.REPORTS_DIR / "figures" / "runs"))
@@ -21,7 +24,9 @@ MODEL_COMPARISON_ARTIFACT_PATH = cfg.MODEL_COMPARISON_ARTIFACT_PATH
 METRICS_RUNS_DIR = getattr(cfg, "METRICS_RUNS_DIR", (cfg.REPORTS_DIR / "metrics" / "runs"))
 PR_CURVE_ARTIFACT_PATH = cfg.PR_CURVE_ARTIFACT_PATH
 ROC_CURVE_ARTIFACT_PATH = cfg.ROC_CURVE_ARTIFACT_PATH
+SEGMENT_METRICS_ARTIFACT_PATH = cfg.SEGMENT_METRICS_ARTIFACT_PATH
 SHAP_SUMMARY_PNG_ARTIFACT_PATH = cfg.SHAP_SUMMARY_PNG_ARTIFACT_PATH
+THRESHOLD_ANALYSIS_ARTIFACT_PATH = cfg.THRESHOLD_ANALYSIS_ARTIFACT_PATH
 THRESHOLD_CURVE_ARTIFACT_PATH = cfg.THRESHOLD_CURVE_ARTIFACT_PATH
 VAL_PREDICTIONS_BEST_ARTIFACT_PATH = cfg.VAL_PREDICTIONS_BEST_ARTIFACT_PATH
 
@@ -121,6 +126,21 @@ def load_best_run():
 
 
 @st.cache_data
+def load_baseline_comparison():
+    df = _read_csv_artifact(
+        BASELINE_COMPARISON_ARTIFACT_PATH,
+        required_cols={"name", "precision", "recall", "f1", "pr_auc", "roc_auc"},
+    )
+    if df is None:
+        return None
+    numeric_cols = ["n_samples", "target_rate", "positive_rate", "precision", "recall", "f1", "pr_auc", "roc_auc"]
+    for column in numeric_cols:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
+
+
+@st.cache_data
 def load_val_predictions_best():
     return _read_csv_artifact(VAL_PREDICTIONS_BEST_ARTIFACT_PATH, required_cols={"y_true", "y_prob"})
 
@@ -131,6 +151,74 @@ def load_threshold_curve():
         THRESHOLD_CURVE_ARTIFACT_PATH,
         required_cols={"threshold", "precision", "recall", "f1", "fpr", "tp", "tn", "fp", "fn"},
     )
+
+
+@st.cache_data
+def load_threshold_analysis():
+    df = _read_csv_artifact(
+        THRESHOLD_ANALYSIS_ARTIFACT_PATH,
+        required_cols={
+            "threshold",
+            "precision",
+            "recall",
+            "f1",
+            "positive_rate",
+            "estimated_queue_size",
+            "false_positive_count",
+            "false_negative_count",
+        },
+    )
+    if df is None:
+        return None
+    numeric_cols = [
+        "threshold",
+        "precision",
+        "recall",
+        "f1",
+        "positive_rate",
+        "estimated_queue_size",
+        "true_positive_count",
+        "true_negative_count",
+        "false_positive_count",
+        "false_negative_count",
+    ]
+    for column in numeric_cols:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
+
+
+@st.cache_data
+def load_calibration_curve():
+    df = _read_csv_artifact(
+        CALIBRATION_CURVE_ARTIFACT_PATH,
+        required_cols={"calibration_bin", "n_samples", "mean_predicted_score", "observed_rate"},
+    )
+    if df is None:
+        return None
+    for column in ["n_samples", "mean_predicted_score", "observed_rate"]:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
+
+
+@st.cache_data
+def load_calibration_metrics():
+    return safe_read_json(CALIBRATION_METRICS_ARTIFACT_PATH, default={})
+
+
+@st.cache_data
+def load_segment_metrics():
+    df = _read_csv_artifact(
+        SEGMENT_METRICS_ARTIFACT_PATH,
+        required_cols={"segment_name", "segment_value", "n_samples", "target_rate", "precision", "recall", "f1"},
+    )
+    if df is None:
+        return None
+    numeric_cols = ["n_samples", "target_rate", "precision", "recall", "f1", "pr_auc", "roc_auc", "positive_rate"]
+    for column in numeric_cols:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
 
 
 @st.cache_data

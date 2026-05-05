@@ -9,6 +9,7 @@ dist/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 
@@ -28,17 +29,48 @@ env/
 .mlflow/
 mlflow.db
 mlruns/
+mlartifacts/
+wandb/
+lightning_logs/
 
 # Model artifacts and generated runs
+*.pkl
+*.pickle
+*.joblib
+!artifacts/best_model.joblib
 models/*.joblib
 models/runs/
 reports/metrics/runs/
 reports/figures/runs/
 reports/metrics/val_predictions.csv
 reports/metrics/story_features.json
+artifacts/runs/
+artifacts/tmp/
+artifacts/old/
+artifacts/experiments/
+!artifacts/best_run.json
+!artifacts/model_comparison.csv
+!artifacts/threshold_curve.csv
+!artifacts/threshold_analysis.csv
+!artifacts/val_predictions_best.csv
+!artifacts/baseline_comparison.csv
+!artifacts/calibration_curve.csv
+!artifacts/calibration_metrics.json
+!artifacts/segment_metrics.csv
+!artifacts/feature_importance.csv
+!artifacts/roc_curve.csv
+!artifacts/pr_curve.csv
 
 # Generated datasets and outputs
-data/processed/
+data/raw/*
+data/interim/*
+data/processed/*
+data/external/*
+!data/README.md
+!data/sample/
+!data/sample/**
+!data/schema/
+!data/schema/**
 data/raw/*.csv
 submissao_case*.csv
 scored_dataset*.csv
@@ -48,5 +80,6 @@ high_risk_cases*.csv
 .DS_Store
 Thumbs.db
 *.tmp
+*.bak
 *.log
 *.mhtml

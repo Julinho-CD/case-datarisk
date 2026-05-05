@@ -1,45 +1,43 @@
-# Streamlit App Guide
+# Guia do App Streamlit
 
-## Purpose
+O app é uma demonstração pública em português do Brasil para priorização de risco de inadimplência.
 
-The app is designed for public portfolio demonstration without shipping the original challenge datasets in Git.
+- Entrypoint de deploy: `streamlit_app.py`
+- Módulo interno: `app/streamlit_app.py`
+- Modelo público: `artifacts/best_model.joblib`
+- Run oficial: `ae0190fa9fd84203be2f2e9fc02648ad`
+- Validação oficial: holdout estratificado 80/20, com limitação temporal documentada
 
-- raw data comes from the official Datarisk repository at runtime;
-- processed tables are cached locally after the first load;
-- benchmark and explainability artifacts are read from the repository;
-- no retraining happens in the deployment environment;
-- model loading is MLflow-first for the scoring page.
+## Páginas
 
-## Main File
+- Visão Executiva
+- EDA / Exploração dos Dados
+- Modelagem
+- Estabilidade por Segmento
+- Explicabilidade
+- Predição / Simulação
 
-- Streamlit entrypoint for deployment: `streamlit_app.py`
-- Internal app module: `app/streamlit_app.py`
+## Artefatos usados
 
-## Data Loading Flow
+- `artifacts/best_run.json`
+- `artifacts/model_comparison.csv`
+- `artifacts/best_model.joblib`
+- `artifacts/val_predictions_best.csv`
+- `artifacts/threshold_curve.csv`
+- `artifacts/threshold_analysis.csv`
+- `artifacts/baseline_comparison.csv`
+- `artifacts/calibration_curve.csv`
+- `artifacts/calibration_metrics.json`
+- `artifacts/segment_metrics.csv`
+- `artifacts/feature_importance.csv`
 
-1. Try local official CSVs under `data/raw/`.
-2. If they do not exist, download the official files from the Datarisk repository.
-3. Cache the downloaded raw files under `.cache/`.
-4. Build processed train and test tables in memory and cache them.
+## Fluxo de dados
 
-## Required Repository Artifacts
+1. Tenta usar CSVs oficiais locais em `data/raw/`.
+2. Se eles não existirem, baixa os arquivos do repositório oficial da Datarisk.
+3. Salva cache local em `.cache/`, que não é versionado.
+4. Gera tabelas processadas em memória para EDA, modelagem e simulação.
 
-- `reports/metrics/model_comparison.csv`
-- `reports/metrics/model_info.json`
-- `reports/metrics/best_run.json`
-- `reports/metrics/validation_metrics.json`
-- `reports/metrics/runs/val_predictions_56e3d7b850c24eb78a05b2a232f30fd5.csv`
-- `reports/figures/runs/56e3d7b850c24eb78a05b2a232f30fd5/top_features.json`
+## Modo público
 
-## Environment Variables
-
-- `DATARISK_DATA_SOURCE=auto|local|remote`
-- `DATARISK_DATA_REFRESH=0|1`
-- `MLFLOW_TRACKING_URI=http://...`
-- `MLFLOW_MODEL_URI=models:/...` (optional)
-
-## Recommended Public Mode
-
-- `DATARISK_DATA_SOURCE=remote`
-- `DATARISK_DATA_REFRESH=0`
-- `MLFLOW_TRACKING_URI` configured in the deployment platform
+O app não depende de MLflow externo para a página de predição. Se `artifacts/best_model.joblib` estiver ausente ou fora de sincronia, a página exibe uma mensagem amigável em vez de quebrar a aplicação.

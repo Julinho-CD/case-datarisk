@@ -6,21 +6,18 @@ from app.analysis import threshold_row
 from app.charts import chart_f1, chart_pr, chart_roc
 
 
-def _model_option_label(row: pd.Series, tr) -> str:
+def _model_option_label(row: pd.Series) -> str:
     smote_value = pd.to_numeric(row.get("use_smote", 0), errors="coerce")
     smote_enabled = bool(int(smote_value)) if pd.notna(smote_value) else False
-    smote_label = tr("with SMOTE", "com SMOTE") if smote_enabled else tr("without SMOTE", "sem SMOTE")
-    model_name = str(row.get("model_name", "Model"))
+    smote_label = "com SMOTE" if smote_enabled else "sem SMOTE"
+    model_name = str(row.get("model_name", "Modelo"))
     pr_auc = float(row.get("pr_auc", 0.0) or 0.0)
     return f"{model_name} | {smote_label} | PR-AUC {pr_auc:.4f}"
 
 
-def _select_model_row(comparison: pd.DataFrame, selected_row: dict | None, tr) -> dict:
+def _select_model_row(comparison: pd.DataFrame, selected_row: dict | None) -> dict:
     run_ids = comparison["run_id"].astype(str).tolist()
-    label_map = {
-        str(row["run_id"]): _model_option_label(row, tr)
-        for _, row in comparison.iterrows()
-    }
+    label_map = {str(row["run_id"]): _model_option_label(row) for _, row in comparison.iterrows()}
 
     default_run_id = None
     if selected_row is not None:
@@ -33,7 +30,7 @@ def _select_model_row(comparison: pd.DataFrame, selected_row: dict | None, tr) -
         current_run_id = default_run_id
 
     selected_run_id = st.selectbox(
-        tr("Model for analysis", "Modelo para análise"),
+        "Modelo para análise",
         options=run_ids,
         index=run_ids.index(current_run_id) if current_run_id in run_ids else 0,
         format_func=lambda run_id: label_map.get(run_id, run_id),
@@ -65,23 +62,14 @@ def _split_metrics_source(active_row: dict, comparison: pd.DataFrame) -> tuple[d
     return {}, False
 
 
-def render_page(
-    comparison: pd.DataFrame | None,
-    selected_row: dict | None,
-    tr,
-):
-    st.subheader(tr("Modeling and threshold", "Modelagem e threshold"))
+def render_page(comparison: pd.DataFrame | None, selected_row: dict | None):
+    st.subheader("Modelagem e threshold")
 
     if comparison is None or len(comparison) == 0:
-        st.warning(
-            tr(
-                "No benchmark artifact was found. Run `python -m src.train` and export public artifacts.",
-                "Nenhum artefato de benchmark foi encontrado. Rode `python -m src.train` e exporte os artefatos públicos.",
-            )
-        )
+        st.warning("Nenhum artefato de benchmark foi encontrado. Rode `python -m src.train` e exporte os artefatos públicos.")
         return
 
-    active_row = _select_model_row(comparison, selected_row, tr)
+    active_row = _select_model_row(comparison, selected_row)
     active_run_id = str(active_row.get("run_id", "")).strip()
 
     split_metrics, split_from_active = _split_metrics_source(active_row, comparison)
@@ -91,23 +79,16 @@ def render_page(
         train_share_pct = float(train_share) * 100 if train_share is not None else 0.0
         test_share_pct = float(test_share) * 100 if test_share is not None else 0.0
         d1, d2, d3, d4 = st.columns(4)
-        d1.metric(tr("Rows used for train", "Linhas usadas para treino"), f"{int(split_metrics['n_train']):,}".replace(",", "."))
-        d2.metric(tr("Rows used for test", "Linhas usadas para teste"), f"{int(split_metrics['n_test']):,}".replace(",", "."))
-        d3.metric(tr("Train share", "% treino"), f"{train_share_pct:.1f}%")
-        d4.metric(tr("Test share", "% teste"), f"{test_share_pct:.1f}%")
+        d1.metric("Linhas usadas para treino", f"{int(split_metrics['n_train']):,}".replace(",", "."))
+        d2.metric("Linhas usadas para teste", f"{int(split_metrics['n_test']):,}".replace(",", "."))
+        d3.metric("% treino", f"{train_share_pct:.1f}%")
+        d4.metric("% teste", f"{test_share_pct:.1f}%")
         st.caption(
-            tr(
-                "Evaluation split: stratified 80/20 holdout on the labeled development base.",
-                "Split de avaliação: holdout estratificado 80/20 na base rotulada de desenvolvimento.",
-            )
+            "Estratégia de validação: holdout estratificado 80/20 na base rotulada de desenvolvimento. "
+            "Também há validação cruzada complementar para comparar estabilidade média dos modelos."
         )
         if not split_from_active:
-            st.caption(
-                tr(
-                    "The split cards use the exported benchmark metadata because this selected row does not include explicit split fields.",
-                    "Os cards de split usam os metadados exportados do benchmark porque esta linha selecionada não inclui explicitamente os campos do split.",
-                )
-            )
+            st.caption("Os cards de split usam os metadados exportados do benchmark.")
 
     view = comparison.copy()
     view.insert(0, "rank", range(1, len(view) + 1))
@@ -126,31 +107,105 @@ def render_page(
     view = view[available].copy()
     view = view.rename(
         columns={
-            "rank": tr("Rank", "Rank"),
-            "model_name": tr("Model", "Modelo"),
-            "use_smote": tr("SMOTE", "SMOTE"),
+            "rank": "Rank",
+            "model_name": "Modelo",
+            "use_smote": "SMOTE",
             "pr_auc": "PR-AUC",
             "roc_auc": "ROC-AUC",
             "f1_best_threshold": "F1@best",
-            "precision_best_threshold": tr("Precision@Best", "Precisão@Best"),
+            "precision_best_threshold": "Precisão@best",
             "recall_best_threshold": "Recall@best",
-            "best_threshold": tr("Best threshold", "Melhor threshold"),
+            "best_threshold": "Melhor threshold",
         }
     )
     st.dataframe(view, width="stretch", height=260)
 
-    st.markdown(f"**{tr('Selected model summary', 'Resumo do modelo selecionado')}**")
+    st.markdown("**Resumo do modelo selecionado**")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("PR-AUC", f"{float(active_row.get('pr_auc', 0.0)):.4f}")
     m2.metric("ROC-AUC", f"{float(active_row.get('roc_auc', 0.0)):.4f}")
     m3.metric("F1@0.5", f"{float(active_row.get('f1_at_05', 0.0)):.4f}")
     m4.metric("F1@best", f"{float(active_row.get('f1_best_threshold', 0.0)):.4f}")
-    st.caption(
-        tr(
-            f"Run {active_run_id or '-'} loaded for the interactive diagnostics below.",
-            f"Run {active_run_id or '-'} carregada para os diagnósticos interativos abaixo.",
+    st.caption(f"Run {active_run_id or '-'} carregada para os diagnósticos interativos abaixo.")
+
+    baseline_df = loaders.load_baseline_comparison()
+    if baseline_df is not None and not baseline_df.empty:
+        st.markdown("### Modelo vs baseline de negócio")
+        baseline_view = baseline_df[
+            ["name", "precision", "recall", "f1", "pr_auc", "roc_auc", "positive_rate"]
+        ].rename(
+            columns={
+                "name": "Abordagem",
+                "precision": "Precisão",
+                "recall": "Recall",
+                "f1": "F1",
+                "pr_auc": "PR-AUC",
+                "roc_auc": "ROC-AUC",
+                "positive_rate": "Taxa acionada",
+            }
         )
-    )
+        st.dataframe(baseline_view, width="stretch", hide_index=True)
+        if len(baseline_df) >= 2 and float(baseline_df["pr_auc"].iloc[1]) > 0:
+            lift = float(baseline_df["pr_auc"].iloc[0]) / float(baseline_df["pr_auc"].iloc[1])
+            st.caption(
+                f"O modelo oficial entrega PR-AUC {lift:.2f}x maior que o baseline de negócio "
+                "baseado em histórico de atraso, mantendo o mesmo tamanho de fila operacional."
+            )
+
+    threshold_analysis = loaders.load_threshold_analysis()
+    if threshold_analysis is not None and not threshold_analysis.empty:
+        st.markdown("### Trade-off operacional do threshold")
+        official_threshold = float(active_row.get("best_threshold", 0.5))
+        official_row = threshold_row(threshold_analysis, official_threshold).iloc[0]
+        q1, q2, q3, q4 = st.columns(4)
+        q1.metric("Fila estimada", f"{int(official_row['estimated_queue_size']):,}".replace(",", "."))
+        q2.metric("Precisão", f"{float(official_row['precision']):.3f}")
+        q3.metric("Recall", f"{float(official_row['recall']):.3f}")
+        q4.metric("Falsos negativos", f"{int(official_row['false_negative_count']):,}".replace(",", "."))
+        st.caption(
+            "Threshold menor aciona mais casos e aumenta recall, mas exige mais capacidade operacional. "
+            "Threshold maior reduz a fila e aumenta seletividade, mas deixa mais inadimplentes fora da ação."
+        )
+        st.dataframe(
+            threshold_analysis[
+                [
+                    "threshold",
+                    "precision",
+                    "recall",
+                    "f1",
+                    "positive_rate",
+                    "estimated_queue_size",
+                    "false_positive_count",
+                    "false_negative_count",
+                ]
+            ],
+            width="stretch",
+            height=260,
+        )
+
+    calibration_curve = loaders.load_calibration_curve()
+    calibration_metrics = loaders.load_calibration_metrics()
+    if calibration_curve is not None and not calibration_curve.empty:
+        st.markdown("### Calibração inicial")
+        brier = calibration_metrics.get("brier_score") if isinstance(calibration_metrics, dict) else None
+        if brier is not None:
+            st.metric("Brier Score", f"{float(brier):.4f}")
+        st.caption(
+            "O score é útil principalmente para ranqueamento e priorização. A leitura como probabilidade "
+            "absoluta deve ser feita com cautela, pois exigiria monitoramento e recalibração em produção."
+        )
+        st.dataframe(
+            calibration_curve.rename(
+                columns={
+                    "calibration_bin": "Faixa de score",
+                    "n_samples": "Amostras",
+                    "mean_predicted_score": "Score médio previsto",
+                    "observed_rate": "Taxa real",
+                }
+            ),
+            width="stretch",
+            hide_index=True,
+        )
 
     threshold_loader = getattr(loaders, "load_run_threshold_curve", loaders.load_threshold_curve)
     roc_loader = getattr(loaders, "load_run_roc_curve", loaders.load_roc_curve)
@@ -160,17 +215,12 @@ def render_page(
     roc_curve_df = roc_loader(active_run_id) if roc_loader is not loaders.load_roc_curve else roc_loader()
     pr_curve_df = pr_loader(active_run_id) if pr_loader is not loaders.load_pr_curve else pr_loader()
     if threshold_curve is None or threshold_curve.empty:
-        st.info(
-            tr(
-                "Threshold diagnostics were not exported for this run.",
-                "Os diagnósticos de threshold não foram exportados para esta run.",
-            )
-        )
+        st.info("Os diagnósticos de threshold não foram exportados para esta run.")
         return
 
     default_thr = float(active_row.get("best_threshold", 0.5))
     thr = st.slider(
-        tr("Interactive threshold", "Threshold interativo"),
+        "Threshold interativo",
         min_value=0.05,
         max_value=0.95,
         value=float(min(0.95, max(0.05, default_thr))),
@@ -181,13 +231,13 @@ def render_page(
     g1, g2 = st.columns(2)
     with g1:
         if pr_curve_df is None or pr_curve_df.empty:
-            st.info(tr("PR-curve artifact is unavailable.", "O artefato da curva PR não está disponível."))
+            st.info("O artefato da curva PR não está disponível.")
         else:
             pr_marker = marker[["recall", "precision"]].copy()
             st.altair_chart(chart_pr(pr_curve_df, pr_marker), use_container_width=True)
     with g2:
         if roc_curve_df is None or roc_curve_df.empty:
-            st.info(tr("ROC-curve artifact is unavailable.", "O artefato da curva ROC não está disponível."))
+            st.info("O artefato da curva ROC não está disponível.")
         else:
             roc_marker = marker.assign(tpr=marker["recall"])
             st.altair_chart(chart_roc(roc_curve_df, roc_marker[["fpr", "tpr"]]), use_container_width=True)
@@ -195,27 +245,24 @@ def render_page(
 
     mm = marker.iloc[0]
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Precision", f"{mm['precision']:.3f}")
+    k1.metric("Precisão", f"{mm['precision']:.3f}")
     k2.metric("Recall", f"{mm['recall']:.3f}")
     k3.metric("F1", f"{mm['f1']:.3f}")
-    k4.metric(tr("Positive rate", "Taxa positiva"), f"{mm['positive_rate']:.3f}")
+    k4.metric("Taxa positiva", f"{mm['positive_rate']:.3f}")
 
     cm_df = pd.DataFrame(
         [[int(mm["tn"]), int(mm["fp"])], [int(mm["fn"]), int(mm["tp"])]],
-        index=[tr("Actual 0", "Real 0"), tr("Actual 1", "Real 1")],
-        columns=[tr("Pred 0", "Pred 0"), tr("Pred 1", "Pred 1")],
+        index=["Real 0", "Real 1"],
+        columns=["Pred 0", "Pred 1"],
     )
-    st.markdown(f"**{tr('Confusion matrix at the active threshold', 'Matriz de confusão no threshold ativo')}**")
+    st.markdown("**Matriz de confusão no threshold ativo**")
     st.dataframe(cm_df, width="stretch")
 
-    with st.expander(tr("How to choose the threshold", "Como escolher o threshold")):
+    with st.expander("Como escolher o threshold"):
         st.markdown(
-            tr(
-                "- Lower threshold: more cases flagged, higher recall, more workload.\n"
-                "- Higher threshold: fewer cases flagged, more selectivity, usually higher precision.\n"
-                "- Match threshold to team capacity and business cost of false negatives.",
-                "- Threshold menor: mais casos sinalizados, maior recall e mais carga operacional.\n"
-                "- Threshold maior: menos casos sinalizados, mais seletividade e geralmente maior precisão.\n"
-                "- Ajuste o threshold conforme a capacidade do time e o custo de falso negativo.",
-            )
+            """
+- Threshold menor: mais casos sinalizados, maior recall e mais carga operacional.
+- Threshold maior: menos casos sinalizados, mais seletividade e geralmente maior precisão.
+- Ajuste o threshold conforme a capacidade do time e o custo de falso negativo.
+"""
         )

@@ -1,15 +1,20 @@
 {
   "best_model": "Random Forest",
   "best_model_key": "rf",
-  "best_run_id": "91d29a8112004301a993db0fdb1a9307",
+  "best_run_id": "ae0190fa9fd84203be2f2e9fc02648ad",
   "best_use_smote": 0,
-  "local_model_exported": 0,
+  "local_model_exported": 1,
   "smote_variants_enabled": 1,
   "smote_policy": "SMOTE only for Logistic Regression and Random Forest when there is relevant imbalance.",
   "selection_metric": "pr_auc",
-  "val_safras": [
-    "2021-05-01 00:00:00",
-    "2021-06-01 00:00:00"
-  ],
+  "split_strategy": "stratified_holdout_80_20",
+  "split_test_size": 0.2,
+  "n_total_labeled": 77413,
+  "n_train": 61930,
+  "n_test": 15483,
+  "train_share": 0.7999948329092013,
+  "test_share": 0.2000051670907987,
+  "train_positive_rate": 0.07022444695624092,
+  "test_positive_rate": 0.0702060324226571,
   "n_models_tested": 5
 }

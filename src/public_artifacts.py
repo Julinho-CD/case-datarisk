@@ -48,6 +48,15 @@ PUBLIC_COMPARISON_COLUMNS = [
     "positive_rate_best_threshold",
     "cv_roc_auc_mean",
     "cv_pr_auc_mean",
+    "split_strategy",
+    "split_test_size",
+    "n_total_labeled",
+    "n_train",
+    "n_test",
+    "train_share",
+    "test_share",
+    "train_positive_rate",
+    "test_positive_rate",
 ]
 MODEL_COMPRESSION = ("xz", 9)
 

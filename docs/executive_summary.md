@@ -1,31 +1,51 @@
-# Executive Summary
+# Resumo Executivo
 
-## Context
+## Problema
 
-This project extends the original Datarisk Junior Data Scientist technical challenge submission into a portfolio-ready decision-support application for delinquency risk prioritization.
+Como priorizar clientes ou faturas com maior risco de inadimplência de 5+ dias sem transformar o modelo em uma decisão automática?
 
-## Approach
+## Solução
 
-The workflow combines data preparation, feature engineering, temporal validation, benchmark comparison across Logistic Regression, Random Forest, and LightGBM, threshold tuning, and a bilingual Streamlit interface for executive and technical audiences.
-The submission flow preserves one scored output for each record in `base_pagamentos_teste.csv`, and training labels follow the original case rule: delinquent = payment delay `>= 5` days.
+Um modelo supervisionado estima um score de risco para ordenar casos e formar uma fila priorizada de cobrança, revisão de risco ou acompanhamento preventivo.
 
-## Final Result
+## Resultado Oficial
 
-- Official final model: `Random Forest`
-- Variant: `No SMOTE`
-- Official run ID: `56e3d7b850c24eb78a05b2a232f30fd5`
-- Selection metric: `PR-AUC`
-- PR-AUC: `0.7308`
-- ROC-AUC: `0.9598`
-- Recommended threshold: `0.20`
+- Modelo: `Random Forest`, sem SMOTE.
+- PR-AUC: `0.7333`.
+- ROC-AUC: `0.9562`.
+- Threshold recomendado: `0.30`.
+- Precision: `0.6469`.
+- Recall: `0.7332`.
+- F1: `0.6874`.
+- Taxa acionada: `7.96%`.
 
-## Operational Decision
+## Comparação Com Baseline
 
-At the recommended threshold, the model flags about 7.8% of cases, with precision `0.6352` and recall `0.7411`. In practice, this supports a focused collections or risk-review queue that prioritizes the highest-risk cases without overwhelming operational capacity.
+O baseline de negócio usa histórico de atraso anterior. Ele alcança PR-AUC `0.3131`, enquanto o modelo oficial alcança `0.7333`, um lift de `2.34x`.
 
-## Limitations
+## Interpretação do Threshold
 
-- Results reflect the challenge dataset and its specific temporal window.
-- Feature importance does not imply causality.
-- Threshold policy should be recalibrated to each business context and team capacity.
-- Production deployment would require monitoring, governance, and drift controls.
+O threshold `0.30` aciona aproximadamente `8%` dos casos de validação. Threshold menor aumenta cobertura e esforço operacional. Threshold maior reduz volume, mas aumenta o risco de deixar inadimplentes fora da fila.
+
+## Calibração
+
+O Brier Score inicial é `0.0329`. O score deve ser usado principalmente como ranking. Para uso como probabilidade absoluta, seria necessário monitoramento e recalibração em produção.
+
+## Estabilidade Por Segmento
+
+Foram avaliados recortes por safra, faixa de score, faixa de valor, histórico de atraso, porte e segmento industrial. A análise é exploratória e serve para orientar monitoramento, não para declarar fairness formal.
+
+## Limitações
+
+- Validação oficial ainda é holdout estratificado, não validação temporal.
+- Dados vêm de um desafio técnico público.
+- O modelo apoia decisão humana; não deve automatizar bloqueio, punição ou crédito.
+- O modelo público versionado tem cerca de `66 MB`.
+
+## Próximos Passos
+
+- Validação temporal oficial por safra.
+- Monitoramento de drift.
+- Recalibração periódica.
+- Revisão de threshold por capacidade operacional.
+- Medição de impacto de negócio.
