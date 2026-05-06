@@ -23,6 +23,7 @@ FIG_RUNS_DIR = getattr(cfg, "FIG_RUNS_DIR", (cfg.REPORTS_DIR / "figures" / "runs
 MODEL_COMPARISON_ARTIFACT_PATH = cfg.MODEL_COMPARISON_ARTIFACT_PATH
 METRICS_RUNS_DIR = getattr(cfg, "METRICS_RUNS_DIR", (cfg.REPORTS_DIR / "metrics" / "runs"))
 PR_CURVE_ARTIFACT_PATH = cfg.PR_CURVE_ARTIFACT_PATH
+PUBLIC_TEST_SCORES_ARTIFACT_PATH = cfg.PUBLIC_TEST_SCORES_ARTIFACT_PATH
 ROC_CURVE_ARTIFACT_PATH = cfg.ROC_CURVE_ARTIFACT_PATH
 SEGMENT_METRICS_ARTIFACT_PATH = cfg.SEGMENT_METRICS_ARTIFACT_PATH
 SHAP_SUMMARY_PNG_ARTIFACT_PATH = cfg.SHAP_SUMMARY_PNG_ARTIFACT_PATH
@@ -143,6 +144,25 @@ def load_baseline_comparison():
 @st.cache_data
 def load_val_predictions_best():
     return _read_csv_artifact(VAL_PREDICTIONS_BEST_ARTIFACT_PATH, required_cols={"y_true", "y_prob"})
+
+
+@st.cache_data
+def load_public_test_scores():
+    df = _read_csv_artifact(PUBLIC_TEST_SCORES_ARTIFACT_PATH, required_cols={cfg.TARGET_COL})
+    if df is None:
+        return None
+    numeric_cols = [
+        cfg.TARGET_COL,
+        "risk_classified",
+        "VALOR_A_PAGAR",
+        "VALOR_RELATIVO_RENDA",
+        "QTDE_ATRASOS_ANT",
+        "TICKET_MEDIO_ANT",
+    ]
+    for column in numeric_cols:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
 
 
 @st.cache_data

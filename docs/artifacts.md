@@ -5,7 +5,8 @@
 - `artifacts/best_model.joblib`: modelo oficial usado pela página de predição.
 - `artifacts/best_run.json`: metadados da run oficial.
 - `artifacts/model_comparison.csv`: comparação final de modelos.
-- `artifacts/val_predictions_best.csv`: predições do holdout oficial.
+- `artifacts/val_predictions_best.csv`: predições da validação temporal oficial.
+- `artifacts/public_test_scores.csv`: scores pré-computados pequenos para fallback estável da página de predição.
 - `artifacts/threshold_curve.csv`: curva de threshold usada no app.
 - `artifacts/threshold_analysis.csv`: leitura operacional do threshold.
 - `artifacts/baseline_comparison.csv`: comparação contra baseline de negócio.
@@ -32,7 +33,7 @@ O histórico de MLflow é útil localmente, mas aumenta muito o repositório e d
 
 - tabela final de comparação;
 - métricas oficiais;
-- modelo final ou score pré-computado;
+- modelo final e score pré-computado;
 - gráficos principais;
 - instruções para reproduzir treino.
 
@@ -45,8 +46,8 @@ python -m src.portfolio_metrics
 python -m src.evaluate
 ```
 
-Por padrão, `src.train` recria `mlruns/` localmente, mas esse diretório é ignorado pelo Git.
+Por padrão, `src.train` recria `mlruns/` localmente, mas esse diretório é ignorado pelo Git. O log de modelos no MLflow fica desativado por padrão (`LOG_MLFLOW_MODELS=0`) para evitar que o diretório local volte a crescer sem necessidade.
 
 ## Observação Sobre o Modelo
 
-O modelo oficial versionado tem cerca de 66 MB. Ele foi mantido porque permite que a página de predição funcione de forma autônoma no app público. Uma próxima versão pode substituir esse artefato por um modelo menor ou por uma demo baseada apenas em scores pré-computados.
+O modelo oficial versionado tem cerca de 66 MB. Ele foi mantido porque permite que a página de predição funcione de forma autônoma no app público. O arquivo `artifacts/public_test_scores.csv` tem cerca de 1,2 MB e serve como fallback se o modelo não carregar no Streamlit Cloud.

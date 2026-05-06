@@ -4,6 +4,7 @@ Placeholders planejados para a versão pública:
 
 - `app_executive.png`: visão executiva com métricas oficiais.
 - `app_modeling.png`: baseline, threshold operacional e calibração.
+- `app_stability.png`: estabilidade por segmento.
 - `app_prediction.png`: simulação de predição/priorização.
 
 Como gerar manualmente:

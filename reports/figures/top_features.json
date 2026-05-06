@@ -1,82 +1,82 @@
 [
   {
     "feature": "QTDE_ATRASOS_ANT",
-    "importance": 0.18343714570386485
+    "importance": 0.18912707867017667
   },
   {
     "feature": "VALOR_A_PAGAR",
-    "importance": 0.12190480621418949
+    "importance": 0.11716771116534673
   },
   {
     "feature": "PRAZO_EMISSAO_VENCIMENTO",
-    "importance": 0.10181330158620325
+    "importance": 0.0992984705218959
   },
   {
     "feature": "VALOR_RELATIVO_RENDA",
-    "importance": 0.0729874507029751
+    "importance": 0.07209836473334616
   },
   {
     "feature": "TICKET_MEDIO_ANT",
-    "importance": 0.07162993105412033
+    "importance": 0.06961873893156484
   },
   {
     "feature": "TEMPO_CADASTRO",
-    "importance": 0.06495596984656081
+    "importance": 0.06378329681577716
   },
   {
     "feature": "RENDA_MES_ANTERIOR",
-    "importance": 0.04701590485896281
+    "importance": 0.04701806954047196
   },
   {
     "feature": "NO_FUNCIONARIOS",
-    "importance": 0.03998751196534146
+    "importance": 0.03973290789270717
   },
   {
     "feature": "MES",
-    "importance": 0.030113896212846995
+    "importance": 0.03506855810188368
   },
   {
     "feature": "TAXA",
-    "importance": 0.01816531749699095
+    "importance": 0.01864991370805188
   },
   {
     "feature": "SEGMENTO_INDUSTRIAL_Servi\u00e7os",
-    "importance": 0.008288623424823258
-  },
-  {
-    "feature": "PORTE_MEDIO",
-    "importance": 0.007684322519470152
+    "importance": 0.00883529159964621
   },
   {
     "feature": "DOMINIO_EMAIL_YAHOO",
-    "importance": 0.007411057785941241
+    "importance": 0.007448243160859476
+  },
+  {
+    "feature": "PORTE_MEDIO",
+    "importance": 0.007384468593520722
   },
   {
     "feature": "PORTE_PEQUENO",
-    "importance": 0.0072363624517751855
+    "importance": 0.007288754392606894
   },
   {
     "feature": "DOMINIO_EMAIL_HOTMAIL",
-    "importance": 0.006981323739248388
+    "importance": 0.0072726623826977746
   },
   {
     "feature": "DOMINIO_EMAIL_GMAIL",
-    "importance": 0.006688716676539985
-  },
-  {
-    "feature": "DDD_11",
-    "importance": 0.0062067013174231245
-  },
-  {
-    "feature": "SEGMENTO_INDUSTRIAL_Ind\u00fastria",
-    "importance": 0.006146830759152831
-  },
-  {
-    "feature": "CEP_2_DIG_48",
-    "importance": 0.0051000928565727716
+    "importance": 0.006588485832897265
   },
   {
     "feature": "DDD_65",
-    "importance": 0.0048236611773272075
+    "importance": 0.00626373426006868
+  },
+  {
+    "feature": "SEGMENTO_INDUSTRIAL_Ind\u00fastria",
+    "importance": 0.006131937636337682
+  },
+  {
+    "feature": "DDD_11",
+    "importance": 0.0053278055829972994
+  },
+  {
+    "feature": "CEP_2_DIG_78",
+    "importance": 0.005015576857900319
   }
 ]

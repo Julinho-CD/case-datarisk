@@ -40,7 +40,7 @@ def _segment_caption(segment_name: str) -> str:
         "Faixa de valor": "Ajuda a ver se o modelo mantém qualidade em contas de menor e maior valor.",
         "Historico de atraso": "Compara clientes sem atraso prévio, com poucos atrasos e com histórico forte.",
         "Porte": "Mostra se o desempenho muda entre portes de empresa.",
-        "Safra de validacao": "Indica estabilidade ao longo dos meses disponíveis no holdout.",
+        "Safra de validacao": "Indica estabilidade ao longo dos meses da janela de validação temporal.",
         "Segmento industrial": "Compara setores de atuação e ajuda a priorizar monitoramento por carteira.",
     }
     return captions.get(segment_name, "Recorte operacional usado para monitorar consistência do modelo.")

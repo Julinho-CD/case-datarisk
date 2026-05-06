@@ -1,5 +1,7 @@
 # Auditoria de Limpeza
 
+> Nota: este arquivo registra a limpeza da rodada V2/V3. A validação temporal oficial foi implementada depois, na V4; veja `docs/releases/v4_temporal_validation.md`.
+
 ## Estado Inicial
 
 - Branch de trabalho: `portfolio-v2-v3-cleanup`

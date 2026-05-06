@@ -8,6 +8,7 @@ from src.config import (
     METRICS_DIR,
     MODEL_COMPARISON_PATH,
     PROJECT_ROOT,
+    PUBLIC_TEST_SCORES_ARTIFACT_PATH,
     VAL_PREDICTIONS_BEST_ARTIFACT_PATH,
 )
 from src.data_access import check_official_data_availability, load_processed_datasets
@@ -42,6 +43,7 @@ def check_artifacts():
         MODEL_COMPARISON_PATH,
         BEST_MODEL_ARTIFACT_PATH,
         VAL_PREDICTIONS_BEST_ARTIFACT_PATH,
+        PUBLIC_TEST_SCORES_ARTIFACT_PATH,
         ARTIFACTS_DIR / "baseline_comparison.csv",
         ARTIFACTS_DIR / "threshold_analysis.csv",
         ARTIFACTS_DIR / "calibration_curve.csv",

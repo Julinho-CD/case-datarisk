@@ -1,14 +1,43 @@
 {
-  "best_run_id": "ae0190fa9fd84203be2f2e9fc02648ad",
+  "best_run_id": "bae757aedd63452ca31277c4dcd7bfe3",
   "best_model": "Random Forest",
   "best_variant": "nosmote",
-  "split_strategy": "stratified_holdout_80_20",
-  "target_definition": "Classe positiva quando o atraso de pagamento e maior ou igual a 5 dias.",
-  "threshold": 0.3,
-  "pr_auc": 0.7332958097295544,
-  "roc_auc": 0.9562097580003441,
-  "precision_best_threshold": 0.6469155844155844,
-  "recall_best_threshold": 0.7332106715731371,
-  "positive_rate_best_threshold": 0.07957114254343474,
-  "business_message": "Usar o score para ranquear clientes ou faturas por risco e formar uma fila priorizada de acao operacional."
+  "top_k": 5,
+  "stories": [
+    {
+      "feature": "QTDE_ATRASOS_ANT",
+      "type": "numeric",
+      "image": "reports/figures/story/story_QTDE_ATRASOS_ANT.png",
+      "eda_summary": "Na EDA, a taxa de inadimplência aumenta ao longo dos quantis de QTDE_ATRASOS_ANT. Ela vai de ~2.0% para ~32.7%, diferença de ~30.7%.",
+      "business_message": "QTDE_ATRASOS_ANT é um sinal útil: quando QTDE_ATRASOS_ANT muda, o risco tende a aumenta. Isso ajuda a priorizar cobranças com maior chance de inadimplência."
+    },
+    {
+      "feature": "VALOR_A_PAGAR",
+      "type": "numeric",
+      "image": "reports/figures/story/story_VALOR_A_PAGAR.png",
+      "eda_summary": "Na EDA, a taxa de inadimplência diminui ao longo dos quantis de VALOR_A_PAGAR. Ela vai de ~30.3% para ~3.2%, diferença de ~27.1%.",
+      "business_message": "VALOR_A_PAGAR é um sinal útil: quando VALOR_A_PAGAR muda, o risco tende a diminui. Isso ajuda a priorizar cobranças com maior chance de inadimplência."
+    },
+    {
+      "feature": "PRAZO_EMISSAO_VENCIMENTO",
+      "type": "numeric",
+      "image": "reports/figures/story/story_PRAZO_EMISSAO_VENCIMENTO.png",
+      "eda_summary": "Na EDA, a taxa de inadimplência aumenta ao longo dos quantis de PRAZO_EMISSAO_VENCIMENTO. Ela vai de ~2.8% para ~22.5%, diferença de ~19.6%.",
+      "business_message": "PRAZO_EMISSAO_VENCIMENTO é um sinal útil: quando PRAZO_EMISSAO_VENCIMENTO muda, o risco tende a aumenta. Isso ajuda a priorizar cobranças com maior chance de inadimplência."
+    },
+    {
+      "feature": "VALOR_RELATIVO_RENDA",
+      "type": "numeric",
+      "image": "reports/figures/story/story_VALOR_RELATIVO_RENDA.png",
+      "eda_summary": "Na EDA, a taxa de inadimplência diminui ao longo dos quantis de VALOR_RELATIVO_RENDA. Ela vai de ~22.9% para ~9.0%, diferença de ~13.9%.",
+      "business_message": "VALOR_RELATIVO_RENDA é um sinal útil: quando VALOR_RELATIVO_RENDA muda, o risco tende a diminui. Isso ajuda a priorizar cobranças com maior chance de inadimplência."
+    },
+    {
+      "feature": "TICKET_MEDIO_ANT",
+      "type": "numeric",
+      "image": "reports/figures/story/story_TICKET_MEDIO_ANT.png",
+      "eda_summary": "Na EDA, a taxa de inadimplência diminui ao longo dos quantis de TICKET_MEDIO_ANT. Ela vai de ~18.5% para ~3.7%, diferença de ~14.9%.",
+      "business_message": "TICKET_MEDIO_ANT é um sinal útil: quando TICKET_MEDIO_ANT muda, o risco tende a diminui. Isso ajuda a priorizar cobranças com maior chance de inadimplência."
+    }
+  ]
 }

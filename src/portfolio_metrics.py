@@ -1,7 +1,7 @@
-"""Generate V2 portfolio diagnostics from the official public artifacts.
+"""Generate portfolio diagnostics from the official public artifacts.
 
-The script does not retrain models. It reconstructs the validation fold used
-by the current official run, then adds business-facing diagnostics: baseline,
+The script does not retrain models. It reconstructs the official validation
+fold used by the current run, then adds business-facing diagnostics: baseline,
 threshold operations, calibration, and segment stability.
 """
 
@@ -30,7 +30,7 @@ from src.config import (
 )
 from src.data_access import load_processed_datasets
 from src.features import build_features
-from src.train import HOLDOUT_TEST_SIZE, metrics_at_threshold, stratified_holdout_split
+from src.train import TEMPORAL_VALIDATION_PERIODS, metrics_at_threshold, temporal_holdout_split
 
 
 BASELINE_COMPARISON_PATH = METRICS_DIR / "baseline_comparison.csv"
@@ -105,11 +105,10 @@ def _delay_band(values: pd.Series) -> pd.Series:
 def load_official_validation_frame() -> pd.DataFrame:
     val_pred = pd.read_csv(VAL_PREDICTIONS_BEST_ARTIFACT_PATH)
     labeled_raw, _ = load_processed_datasets()
-    train_raw, test_raw = stratified_holdout_split(
+    train_raw, test_raw = temporal_holdout_split(
         labeled_raw,
         target_col=TARGET_COL,
-        test_size=HOLDOUT_TEST_SIZE,
-        seed=RANDOM_SEED,
+        n_validation_periods=TEMPORAL_VALIDATION_PERIODS,
     )
     _, test_fe = build_features(train_raw, test_raw)
 
@@ -159,13 +158,13 @@ def build_threshold_analysis(df: pd.DataFrame, thresholds: Iterable[float] | Non
     ]
 
 
-def build_baseline_comparison(df: pd.DataFrame, official_threshold: float) -> pd.DataFrame:
+def build_baseline_comparison(df: pd.DataFrame, official_threshold: float, model_name: str) -> pd.DataFrame:
     y_true = df["y_true"].astype(int)
     model_score = df["y_prob"].astype(float)
     model_pred = (model_score >= official_threshold).astype(int).to_numpy()
     rows = [
         _classification_row(
-            "Modelo oficial - Random Forest",
+            f"Modelo oficial - {model_name}",
             y_true,
             model_score,
             model_pred,
@@ -205,7 +204,7 @@ def build_baseline_comparison(df: pd.DataFrame, official_threshold: float) -> pd
     )
     out = pd.DataFrame(rows)
     business_pr = float(out["pr_auc"].iloc[1])
-    model_pr = float(out.loc[out["name"].eq("Modelo oficial - Random Forest"), "pr_auc"].iloc[0])
+    model_pr = float(out.iloc[0]["pr_auc"])
     out["pr_auc_lift_vs_business_baseline"] = model_pr / business_pr if business_pr else np.nan
     return out
 
@@ -283,7 +282,11 @@ def main() -> None:
 
     validation_df = load_official_validation_frame()
     threshold = build_threshold_analysis(validation_df)
-    baseline = build_baseline_comparison(validation_df, official_threshold)
+    baseline = build_baseline_comparison(
+        validation_df,
+        official_threshold,
+        model_name=str(best_run.get("model_name", "modelo")),
+    )
     calibration_curve, calibration_metrics = build_calibration(validation_df)
     segment = build_segment_metrics(validation_df, official_threshold)
 

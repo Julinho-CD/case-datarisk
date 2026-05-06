@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src.config import TARGET_COL
-from src.train import HOLDOUT_TEST_SIZE, split_summary, stratified_holdout_split
+from src.train import HOLDOUT_TEST_SIZE, split_summary, stratified_holdout_split, temporal_holdout_split
 
 
 def test_stratified_holdout_split_uses_80_20_ratio():
@@ -38,3 +38,25 @@ def test_split_summary_reports_expected_metadata():
     assert summary["test_share"] == 0.2
     assert summary["train_positive_rate"] == 0.25
     assert summary["test_positive_rate"] == 1.0
+
+
+def test_temporal_holdout_split_uses_latest_periods():
+    df = pd.DataFrame(
+        {
+            "SAFRA_REF": pd.date_range("2021-01-01", periods=12, freq="MS").repeat(10),
+            TARGET_COL: ([0] * 9 + [1]) * 12,
+        }
+    )
+
+    train_df, test_df = temporal_holdout_split(
+        df,
+        target_col=TARGET_COL,
+        n_validation_periods=3,
+    )
+
+    assert train_df["SAFRA_REF"].min() == pd.Timestamp("2021-01-01")
+    assert train_df["SAFRA_REF"].max() == pd.Timestamp("2021-09-01")
+    assert test_df["SAFRA_REF"].min() == pd.Timestamp("2021-10-01")
+    assert test_df["SAFRA_REF"].max() == pd.Timestamp("2021-12-01")
+    assert len(train_df) == 90
+    assert len(test_df) == 30

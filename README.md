@@ -35,11 +35,11 @@ O modelo oficial é uma Random Forest sem SMOTE, selecionada por PR-AUC. Ele sup
 
 ### Decisão operacional
 
-O threshold recomendado é `0.30`. Nesse ponto, a fila cobre cerca de `8,0%` dos casos de validação, com precisão `0.6469` e recall `0.7332`.
+O threshold recomendado é `0.25`. Nesse ponto, a fila cobre cerca de `7,4%` dos casos da validação temporal, com precisão `0.5467` e recall `0.6455`.
 
 ### Limitações
 
-A validação oficial atual é um holdout estratificado 80/20, não uma validação temporal. O score deve ser interpretado principalmente como ranking; leitura como probabilidade absoluta exige monitoramento e recalibração.
+A validação oficial é temporal: o modelo foi treinado em safras de `2018-08` a `2020-12` e validado nas safras mais recentes, de `2021-01` a `2021-06`. O score deve ser interpretado principalmente como ranking; leitura como probabilidade absoluta exige monitoramento e recalibração.
 
 ### O que eu faria em produção
 
@@ -50,23 +50,24 @@ A validação oficial atual é um holdout estratificado 80/20, não uma validaç
 - Registrar decisões, ações tomadas e resultado operacional.
 - Evitar uso automático sem revisão humana.
 
-## Principais resultados da Versão 2
+## Principais resultados da Versão 4
 
 - Modelo oficial: `Random Forest`, sem SMOTE.
 - Target: `PROBABILIDADE_INADIMPLENCIA`, positivo para atraso `>= 5` dias.
-- Validação oficial: holdout estratificado 80/20, com CV complementar.
-- Limitação documentada: ainda não há validação temporal oficial.
+- Validação oficial: `temporal_holdout`, treinando em `2018-08` a `2020-12` e validando em `2021-01` a `2021-06`.
+- Volume de treino: `63.146` linhas, taxa positiva `7,19%`.
+- Volume de validação: `14.267` linhas, taxa positiva `6,29%`.
 - Métrica de seleção: `PR-AUC`, mais informativa para classe positiva minoritária.
-- PR-AUC: `0.7333`.
-- ROC-AUC: `0.9562`.
-- Threshold recomendado: `0.30`.
-- F1 no threshold: `0.6874`.
-- Precisão no threshold: `0.6469`.
-- Recall no threshold: `0.7332`.
+- PR-AUC: `0.5546`.
+- ROC-AUC: `0.9217`.
+- Threshold recomendado: `0.25`.
+- F1 no threshold: `0.5920`.
+- Precisão no threshold: `0.5467`.
+- Recall no threshold: `0.6455`.
 - Baseline de negócio: histórico de atraso anterior.
-- PR-AUC do baseline: `0.3131`.
-- Lift de PR-AUC vs baseline: `2.34x`.
-- Brier Score: `0.0329`.
+- PR-AUC do baseline: `0.2496`.
+- Lift de PR-AUC vs baseline: `2.22x`.
+- Brier Score: `0.0397`.
 - Análise por segmento: safra, faixa de score, faixa de valor, porte, histórico de atraso e segmento industrial.
 
 ## Por que PR-AUC
@@ -158,14 +159,15 @@ python -m src.portfolio_metrics
 python -m src.evaluate
 ```
 
-O histórico completo de MLflow não fica versionado. Para portfólio, o repositório mantém apenas métricas oficiais, gráficos principais, comparação final, predições de validação e o modelo público necessário para a demo.
+O histórico completo de MLflow não fica versionado. Para portfólio, o repositório mantém apenas métricas oficiais, gráficos principais, comparação final, predições de validação, scores pré-computados pequenos e o modelo público necessário para a demo.
 
 ## Screenshots
 
-Os placeholders de imagens estão documentados em `docs/images/README.md`. Ao publicar a versão final do app, substitua os placeholders por:
+Ainda não há screenshots reais versionados. O fluxo de captura manual está documentado em `docs/images/README.md`; ao publicar a versão final do app, capture e versione:
 
 - `docs/images/app_executive.png`
 - `docs/images/app_modeling.png`
+- `docs/images/app_stability.png`
 - `docs/images/app_prediction.png`
 
 ## Documentos
@@ -176,3 +178,5 @@ Os placeholders de imagens estão documentados em `docs/images/README.md`. Ao pu
 - Auditoria de limpeza: `docs/maintenance/cleanup_audit.md`
 - Release V2: `docs/releases/v2.md`
 - Release V3: `docs/releases/v3.md`
+- Release V4: `docs/releases/v4_temporal_validation.md`
+- Checklist de deploy: `docs/deployment_checklist.md`

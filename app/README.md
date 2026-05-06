@@ -5,8 +5,8 @@ O app é uma demonstração pública em português do Brasil para priorização 
 - Entrypoint de deploy: `streamlit_app.py`
 - Módulo interno: `app/streamlit_app.py`
 - Modelo público: `artifacts/best_model.joblib`
-- Run oficial: `ae0190fa9fd84203be2f2e9fc02648ad`
-- Validação oficial: holdout estratificado 80/20, com limitação temporal documentada
+- Run oficial: `bae757aedd63452ca31277c4dcd7bfe3`
+- Validação oficial: temporal holdout, com treino de `2018-08` a `2020-12` e validação de `2021-01` a `2021-06`
 
 ## Páginas
 
@@ -22,6 +22,7 @@ O app é uma demonstração pública em português do Brasil para priorização 
 - `artifacts/best_run.json`
 - `artifacts/model_comparison.csv`
 - `artifacts/best_model.joblib`
+- `artifacts/public_test_scores.csv`
 - `artifacts/val_predictions_best.csv`
 - `artifacts/threshold_curve.csv`
 - `artifacts/threshold_analysis.csv`
@@ -40,4 +41,4 @@ O app é uma demonstração pública em português do Brasil para priorização 
 
 ## Modo público
 
-O app não depende de MLflow externo para a página de predição. Se `artifacts/best_model.joblib` estiver ausente ou fora de sincronia, a página exibe uma mensagem amigável em vez de quebrar a aplicação.
+O app não depende de MLflow externo para a página de predição. Se `artifacts/best_model.joblib` estiver ausente ou fora de sincronia, a página usa `artifacts/public_test_scores.csv`. Se nem os scores estiverem disponíveis, exibe uma demo mínima com mensagem amigável em vez de quebrar a aplicação.

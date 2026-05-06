@@ -58,6 +58,11 @@ def _split_metrics_source(active_row: dict, comparison: pd.DataFrame) -> tuple[d
                 "n_test": int(n_test),
                 "train_share": float(train_share) if pd.notna(train_share) else None,
                 "test_share": float(test_share) if pd.notna(test_share) else None,
+                "split_strategy": str(candidate.get("split_strategy", "")),
+                "temporal_train_start": candidate.get("temporal_train_start"),
+                "temporal_train_end": candidate.get("temporal_train_end"),
+                "temporal_valid_start": candidate.get("temporal_valid_start"),
+                "temporal_valid_end": candidate.get("temporal_valid_end"),
             }, candidate is active_row
     return {}, False
 
@@ -83,10 +88,18 @@ def render_page(comparison: pd.DataFrame | None, selected_row: dict | None):
         d2.metric("Linhas usadas para teste", f"{int(split_metrics['n_test']):,}".replace(",", "."))
         d3.metric("% treino", f"{train_share_pct:.1f}%")
         d4.metric("% teste", f"{test_share_pct:.1f}%")
-        st.caption(
-            "Estratégia de validação: holdout estratificado 80/20 na base rotulada de desenvolvimento. "
-            "Também há validação cruzada complementar para comparar estabilidade média dos modelos."
-        )
+        if split_metrics.get("split_strategy") == "temporal_holdout":
+            st.caption(
+                "Estratégia de validação: temporal holdout. "
+                f"Treino de {split_metrics.get('temporal_train_start')} a {split_metrics.get('temporal_train_end')}; "
+                f"validação de {split_metrics.get('temporal_valid_start')} a {split_metrics.get('temporal_valid_end')}. "
+                "A validação cruzada é complementar; a métrica oficial vem da janela temporal."
+            )
+        else:
+            st.caption(
+                "Estratégia de validação: holdout estratificado na base rotulada de desenvolvimento. "
+                "Também há validação cruzada complementar para comparar estabilidade média dos modelos."
+            )
         if not split_from_active:
             st.caption("Os cards de split usam os metadados exportados do benchmark.")
 

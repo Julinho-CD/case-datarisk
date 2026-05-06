@@ -6,34 +6,34 @@ import pandas as pd
 import streamlit as st
 
 from app.charts import AXIS_X, PALETTE
-from app.loaders import current_data_settings, load_feature_data, load_public_model
+from app.loaders import current_data_settings, load_feature_data, load_public_model, load_public_test_scores
 from src.config import BEST_MODEL_ARTIFACT_PATH, TARGET_COL
 
 
-def render_page(selected_row: dict | None):
-    st.subheader("Predição e simulação")
-    st.caption("Simule filas operacionais usando score de risco, threshold e ranking de priorização.")
+def _minimal_demo_scores(threshold: float) -> pd.DataFrame:
+    demo = pd.DataFrame(
+        {
+            "ID_CLIENTE": ["DEMO-001", "DEMO-002", "DEMO-003"],
+            "SAFRA_REF": ["demo", "demo", "demo"],
+            TARGET_COL: [0.82, 0.41, 0.12],
+            "VALOR_A_PAGAR": [85000.0, 42000.0, 12000.0],
+            "QTDE_ATRASOS_ANT": [4, 1, 0],
+        }
+    )
+    demo["risk_classified"] = (demo[TARGET_COL] >= threshold).astype(int)
+    return demo
 
+
+def _score_with_model() -> tuple[pd.DataFrame | None, str | None]:
     data_source, refresh = current_data_settings()
     _, test_fe = load_feature_data(data_source, refresh)
     if test_fe is None:
-        st.warning(
-            "Os dados não puderam ser carregados. Forneça os CSVs oficiais do case localmente "
-            "ou permita que o app os baixe do repositório oficial da Datarisk."
-        )
-        return
+        return None, "dados processados indisponíveis"
 
     try:
         model, model_source_ref = load_public_model()
     except FileNotFoundError:
-        st.warning(
-            f"O artefato público do modelo não foi encontrado em `{BEST_MODEL_ARTIFACT_PATH.as_posix()}`. "
-            "Para a demonstração pública, versionar `artifacts/best_model.joblib` permite pontuar a base diretamente. "
-            "O pipeline completo de treinamento continua disponível no repositório."
-        )
-        return
-
-    st.success(f"Modelo carregado de `{model_source_ref}`.")
+        return None, f"modelo não encontrado em {BEST_MODEL_ARTIFACT_PATH.as_posix()}"
 
     drop_cols = [TARGET_COL, "DIAS_ATRASO", "DATA_PAGAMENTO"]
     X_test = test_fe.drop(columns=[c for c in drop_cols if c in test_fe.columns], errors="ignore")
@@ -47,13 +47,7 @@ def render_page(selected_row: dict | None):
         try:
             test_prob = model.predict_proba(X_test)[:, 1]
         except Exception as exc:
-            st.warning(
-                "O modelo publicado não conseguiu pontuar a base processada de teste. Isso normalmente indica que "
-                "o artefato versionado ficou fora de sincronia com o pipeline de features. Reexporte "
-                "`artifacts/best_model.joblib` a partir do treino mais recente e publique o app novamente."
-            )
-            st.exception(exc)
-            return
+            return None, f"falha ao pontuar com o modelo oficial: {exc}"
 
     base_pred_cols = [
         c
@@ -76,6 +70,12 @@ def render_page(selected_row: dict | None):
 
     pred_df[TARGET_COL] = test_prob
     pred_df["SAFRA_REF"] = pd.to_datetime(pred_df["SAFRA_REF"], errors="coerce").astype(str)
+    return pred_df, f"Modelo oficial carregado e usado para pontuar a base (`{model_source_ref}`)."
+
+
+def render_page(selected_row: dict | None):
+    st.subheader("Predição e simulação")
+    st.caption("Simule filas operacionais usando score de risco, threshold e ranking de priorização.")
 
     default_thr = float(selected_row.get("best_threshold", 0.5)) if selected_row else 0.5
     thr = st.slider(
@@ -85,6 +85,29 @@ def render_page(selected_row: dict | None):
         value=float(min(0.95, max(0.05, default_thr))),
         step=0.01,
     )
+
+    pred_df, model_status = _score_with_model()
+    if pred_df is not None:
+        st.success(model_status)
+    else:
+        score_df = load_public_test_scores()
+        if score_df is not None and not score_df.empty:
+            pred_df = score_df.copy()
+            st.info(
+                "Para manter a demonstração pública estável, esta página está usando scores "
+                "pré-computados gerados pelo pipeline oficial."
+            )
+            with st.expander("Detalhe técnico do fallback"):
+                st.caption(model_status or "Modelo oficial não usado nesta execução.")
+        else:
+            pred_df = _minimal_demo_scores(thr)
+            st.warning(
+                "Os artefatos de pontuação não estão disponíveis neste ambiente. "
+                "Rode o pipeline localmente para regenerá-los. A tabela abaixo é apenas uma demo mínima."
+            )
+            with st.expander("Detalhe técnico do fallback"):
+                st.caption(model_status or "Nenhum artefato de pontuação encontrado.")
+
     pred_df["risk_classified"] = (pred_df[TARGET_COL] >= thr).astype(int)
 
     n_rows = len(pred_df)

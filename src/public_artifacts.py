@@ -24,6 +24,7 @@ from src.config import (
     MODEL_PATH,
     MODELS_RUNS_DIR,
     PR_CURVE_ARTIFACT_PATH,
+    PUBLIC_TEST_SCORES_ARTIFACT_PATH,
     ROC_CURVE_ARTIFACT_PATH,
     SHAP_SUMMARY_PNG_ARTIFACT_PATH,
     THRESHOLD_CURVE_ARTIFACT_PATH,
@@ -50,6 +51,11 @@ PUBLIC_COMPARISON_COLUMNS = [
     "cv_pr_auc_mean",
     "split_strategy",
     "split_test_size",
+    "temporal_n_validation_periods",
+    "temporal_train_start",
+    "temporal_train_end",
+    "temporal_valid_start",
+    "temporal_valid_end",
     "n_total_labeled",
     "n_train",
     "n_test",
@@ -156,6 +162,7 @@ def export_public_artifacts(
     best_fig_dir: Path | None = None,
     best_model: Any | None = None,
     best_model_path: Path | None = None,
+    public_test_scores_df: pd.DataFrame | None = None,
 ) -> dict[str, bool]:
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -175,6 +182,8 @@ def export_public_artifacts(
     if not required_cols.issubset(val_df.columns):
         raise ValueError(f"Validation predictions must contain {sorted(required_cols)}.")
     val_df.to_csv(VAL_PREDICTIONS_BEST_ARTIFACT_PATH, index=False)
+    if public_test_scores_df is not None and not public_test_scores_df.empty:
+        public_test_scores_df.to_csv(PUBLIC_TEST_SCORES_ARTIFACT_PATH, index=False)
 
     y_true = val_df["y_true"].astype(int).to_numpy()
     y_prob = val_df["y_prob"].astype(float).to_numpy()
@@ -217,6 +226,7 @@ def export_public_artifacts(
 
     return {
         "best_model_exported": model_exported,
+        "public_test_scores_exported": public_test_scores_df is not None and not public_test_scores_df.empty,
         "feature_importance_png": feature_importance_created,
         "shap_summary_png": shap_summary_created,
     }

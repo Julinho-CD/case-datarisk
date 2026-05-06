@@ -4,7 +4,7 @@ Train and compare models (with local MLflow tracking).
 This script:
 - loads processed datasets from the central data access layer
 - builds consistent features for train/test
-- performs a stratified 80/20 holdout on the labeled development base
+- performs a temporal holdout on the labeled development base
 - trains multiple models (LogReg, RandomForest, LightGBM) and applies SMOTE only to LogReg/RF when it makes sense
 - logs everything to local MLflow
 - exports artifacts to reports/ for Streamlit
@@ -64,6 +64,7 @@ from src.config import (
     MODEL_PATH,
     MODELS_DIR,
     MODELS_RUNS_DIR,
+    PUBLIC_TEST_SCORES_ARTIFACT_PATH,
     PROJECT_ROOT,
     RANDOM_SEED,
     TARGET_COL,
@@ -78,7 +79,8 @@ from src.public_artifacts import export_public_artifacts
 # Training config
 # ---------------------------
 HOLDOUT_TEST_SIZE = 0.20
-SPLIT_STRATEGY = "stratified_holdout_80_20"
+TEMPORAL_VALIDATION_PERIODS = 6
+SPLIT_STRATEGY = "temporal_holdout"
 RUN_CV = True          # 3-fold CV on train (non-temporal) for stability; disable if needed for speed
 CV_SPLITS = 3
 BEST_SELECTION_METRIC = "pr_auc"  # "pr_auc" (recommended for imbalance) or "roc_auc"
@@ -146,6 +148,36 @@ def stratified_holdout_split(
     )
     train_df = df.loc[train_idx].copy().reset_index(drop=True)
     test_df = df.loc[test_idx].copy().reset_index(drop=True)
+    return train_df, test_df
+
+
+def temporal_holdout_split(
+    df: pd.DataFrame,
+    target_col: str,
+    date_col: str = "SAFRA_REF",
+    n_validation_periods: int = TEMPORAL_VALIDATION_PERIODS,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if date_col not in df.columns:
+        raise ValueError(f"Temporal split requires column {date_col}.")
+
+    work = df.copy()
+    work[date_col] = pd.to_datetime(work[date_col], errors="coerce")
+    if work[date_col].isna().any():
+        raise ValueError(f"Temporal split found invalid values in {date_col}.")
+
+    periods = sorted(work[date_col].dt.to_period("M").unique())
+    if len(periods) <= n_validation_periods:
+        raise ValueError("Not enough SAFRA_REF periods for temporal validation.")
+
+    valid_periods = set(periods[-n_validation_periods:])
+    period_series = work[date_col].dt.to_period("M")
+    train_df = work.loc[~period_series.isin(valid_periods)].sort_values(date_col).reset_index(drop=True)
+    test_df = work.loc[period_series.isin(valid_periods)].sort_values(date_col).reset_index(drop=True)
+
+    if train_df.empty or test_df.empty:
+        raise ValueError("Temporal split produced an empty train or validation set.")
+    if train_df[target_col].astype(int).nunique() < 2 or test_df[target_col].astype(int).nunique() < 2:
+        raise ValueError("Temporal split must keep both classes in train and validation.")
     return train_df, test_df
 
 
@@ -303,7 +335,7 @@ def cv_scores(
 ) -> Tuple[float, float]:
     """
     Simple CV (non-temporal) to stabilize benchmark estimates.
-    Note: the final holdout is stratified; this CV is only complementary.
+    Note: the final holdout is temporal; this CV is only complementary.
     """
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     roc_scores = []
@@ -437,6 +469,14 @@ def should_export_local_models() -> bool:
     return bool_env("EXPORT_LOCAL_MODELS", default=False)
 
 
+def should_log_mlflow_models() -> bool:
+    """
+    Keep heavy MLflow model artifacts disabled by default for portfolio runs.
+    Metrics and lightweight figures are still logged locally.
+    """
+    return bool_env("LOG_MLFLOW_MODELS", default=False)
+
+
 # ---------------------------
 # Builders
 # ---------------------------
@@ -526,10 +566,13 @@ def split_summary(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict[str, fl
     test_share = float(len(test_df) / total_rows) if total_rows else 0.0
     train_positive_rate = float(train_df[TARGET_COL].astype(int).mean()) if len(train_df) else 0.0
     test_positive_rate = float(test_df[TARGET_COL].astype(int).mean()) if len(test_df) else 0.0
+    train_safra = pd.to_datetime(train_df["SAFRA_REF"], errors="coerce") if "SAFRA_REF" in train_df.columns else None
+    test_safra = pd.to_datetime(test_df["SAFRA_REF"], errors="coerce") if "SAFRA_REF" in test_df.columns else None
 
-    return {
+    payload: Dict[str, float | int | str] = {
         "split_strategy": SPLIT_STRATEGY,
-        "split_test_size": float(HOLDOUT_TEST_SIZE),
+        "split_test_size": None if SPLIT_STRATEGY == "temporal_holdout" else float(HOLDOUT_TEST_SIZE),
+        "temporal_n_validation_periods": int(TEMPORAL_VALIDATION_PERIODS) if SPLIT_STRATEGY == "temporal_holdout" else None,
         "n_total_labeled": int(total_rows),
         "n_train": int(len(train_df)),
         "n_test": int(len(test_df)),
@@ -538,6 +581,40 @@ def split_summary(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict[str, fl
         "train_positive_rate": train_positive_rate,
         "test_positive_rate": test_positive_rate,
     }
+    if train_safra is not None and test_safra is not None:
+        payload.update(
+            {
+                "temporal_train_start": train_safra.min().strftime("%Y-%m"),
+                "temporal_train_end": train_safra.max().strftime("%Y-%m"),
+                "temporal_valid_start": test_safra.min().strftime("%Y-%m"),
+                "temporal_valid_end": test_safra.max().strftime("%Y-%m"),
+            }
+        )
+    return payload
+
+
+def build_public_test_scores(
+    official_test_fe: pd.DataFrame,
+    y_prob: np.ndarray,
+    threshold: float,
+) -> pd.DataFrame:
+    score_cols = [
+        "ID_CLIENTE",
+        "SAFRA_REF",
+        "VALOR_A_PAGAR",
+        "VALOR_RELATIVO_RENDA",
+        "QTDE_ATRASOS_ANT",
+        "TICKET_MEDIO_ANT",
+    ]
+    available = [c for c in score_cols if c in official_test_fe.columns]
+    out = official_test_fe[available].copy()
+    if "ID_CLIENTE" not in out.columns:
+        out["ID_CLIENTE"] = np.arange(1, len(out) + 1)
+    if "SAFRA_REF" in out.columns:
+        out["SAFRA_REF"] = pd.to_datetime(out["SAFRA_REF"], errors="coerce").astype(str)
+    out[TARGET_COL] = np.asarray(y_prob, dtype=float)
+    out["risk_classified"] = (out[TARGET_COL] >= float(threshold)).astype(int)
+    return out
 
 
 # ---------------------------
@@ -545,6 +622,7 @@ def split_summary(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Dict[str, fl
 # ---------------------------
 def main():
     export_local_models = should_export_local_models()
+    log_mlflow_models = should_log_mlflow_models()
     if export_local_models:
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
         MODELS_RUNS_DIR.mkdir(parents=True, exist_ok=True)
@@ -562,11 +640,10 @@ def main():
     if TARGET_COL not in labeled_raw.columns:
         raise ValueError(f"Target {TARGET_COL} not found in train. Run `python -m src.make_dataset`.")
 
-    train_raw, test_raw = stratified_holdout_split(
+    train_raw, test_raw = temporal_holdout_split(
         labeled_raw,
         target_col=TARGET_COL,
-        test_size=HOLDOUT_TEST_SIZE,
-        seed=RANDOM_SEED,
+        n_validation_periods=TEMPORAL_VALIDATION_PERIODS,
     )
     split_info = split_summary(train_raw, test_raw)
 
@@ -667,7 +744,12 @@ def main():
                     "smote_variants_enabled": int(enable_smote_variants),
                     "seed": int(RANDOM_SEED),
                     "split_strategy": SPLIT_STRATEGY,
-                    "split_test_size": float(HOLDOUT_TEST_SIZE),
+                    "split_test_size": "" if split_info.get("split_test_size") is None else float(split_info["split_test_size"]),
+                    "temporal_n_validation_periods": int(TEMPORAL_VALIDATION_PERIODS),
+                    "temporal_train_start": str(split_info.get("temporal_train_start", "")),
+                    "temporal_train_end": str(split_info.get("temporal_train_end", "")),
+                    "temporal_valid_start": str(split_info.get("temporal_valid_start", "")),
+                    "temporal_valid_end": str(split_info.get("temporal_valid_end", "")),
                     "n_train": int(split_info["n_train"]),
                     "n_test": int(split_info["n_test"]),
                     "n_features": int(len(features)),
@@ -702,10 +784,11 @@ def main():
             if run_model_path is not None:
                 mlflow.log_artifact(str(run_model_path), artifact_path="exported_model")
 
-            try:
-                mlflow.sklearn.log_model(pipe, name="model")
-            except TypeError:
-                mlflow.sklearn.log_model(pipe, artifact_path="model")
+            if log_mlflow_models:
+                try:
+                    mlflow.sklearn.log_model(pipe, name="model")
+                except TypeError:
+                    mlflow.sklearn.log_model(pipe, artifact_path="model")
 
             row = {
                 "run_id": run_id,
@@ -763,6 +846,13 @@ def main():
         RANDOM_SEED,
     )
     best_full_model.fit(full_train_fe[full_features], full_train_fe[TARGET_COL].astype(int))
+    public_test_prob = best_full_model.predict_proba(official_test_fe[full_features])[:, 1]
+    public_test_scores_df = build_public_test_scores(
+        official_test_fe=official_test_fe,
+        y_prob=public_test_prob,
+        threshold=float(best["best_threshold"]),
+    )
+    public_test_scores_df.to_csv(PUBLIC_TEST_SCORES_ARTIFACT_PATH, index=False)
 
     if export_local_models:
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -834,6 +924,7 @@ def main():
         feature_importance_df=feature_importance_tables.get(best_run_id, []),
         best_fig_dir=best_fig_dir,
         best_model=best_full_model,
+        public_test_scores_df=public_test_scores_df,
     )
 
     # Mark best run in MLflow (tag)
@@ -852,6 +943,8 @@ def main():
         print(f"Best model saved to: {MODEL_PATH}")
     else:
         print("Local model export disabled (EXPORT_LOCAL_MODELS=0). Public artifacts remain available under artifacts/.")
+    if not log_mlflow_models:
+        print("MLflow model logging disabled (LOG_MLFLOW_MODELS=0) to keep local runs lightweight.")
     if not export_results["best_model_exported"]:
         print("WARNING: public best_model.joblib was not exported.")
     print("To inspect runs, execute `mlflow ui` at the project root")

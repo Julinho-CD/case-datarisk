@@ -10,7 +10,7 @@ O modelo é apoio à decisão, não decisão automática.
 
 - Algoritmo: `Random Forest`
 - Variante: sem SMOTE
-- Run oficial: `ae0190fa9fd84203be2f2e9fc02648ad`
+- Run oficial: `bae757aedd63452ca31277c4dcd7bfe3`
 - Artefato público: `artifacts/best_model.joblib`
 - Métrica de seleção: `PR-AUC`
 
@@ -21,34 +21,39 @@ O modelo é apoio à decisão, não decisão automática.
 
 ## Validação
 
-A validação oficial atual usa holdout estratificado 80/20 na base rotulada de desenvolvimento, com validação cruzada complementar para estabilidade média dos modelos.
+A validação oficial usa `temporal_holdout`: o modelo é treinado em safras antigas e validado nas safras mais recentes para simular uso em períodos futuros.
 
-Limitação importante: esta versão ainda não usa validação temporal oficial. O dataset contém `SAFRA_REF`, então um próximo passo natural é treinar em safras anteriores e validar nas safras mais recentes para simular uso futuro.
+- Treino: `2018-08` a `2020-12`, com `63.146` linhas.
+- Validação: `2021-01` a `2021-06`, com `14.267` linhas.
+- Taxa positiva no treino: `7,19%`.
+- Taxa positiva na validação: `6,29%`.
+
+A validação cruzada continua existindo apenas como leitura complementar de estabilidade média dos modelos; a métrica oficial é a validação temporal.
 
 ## Métricas Oficiais
 
-- PR-AUC: `0.7333`
-- ROC-AUC: `0.9562`
-- Threshold recomendado: `0.30`
-- F1 no threshold: `0.6874`
-- Precisão no threshold: `0.6469`
-- Recall no threshold: `0.7332`
-- Taxa acionada no threshold: `0.0796`
+- PR-AUC: `0.5546`
+- ROC-AUC: `0.9217`
+- Threshold recomendado: `0.25`
+- F1 no threshold: `0.5920`
+- Precisão no threshold: `0.5467`
+- Recall no threshold: `0.6455`
+- Taxa acionada no threshold: `0.0742`
 
 ## Baseline
 
 Baseline de negócio: priorizar casos com maior histórico de atraso anterior.
 
-- PR-AUC do baseline: `0.3131`
-- Precision no mesmo tamanho de fila: `0.3547`
-- Recall no mesmo tamanho de fila: `0.4020`
-- Lift de PR-AUC do modelo vs baseline: `2.34x`
+- PR-AUC do baseline: `0.2496`
+- Precision no mesmo tamanho de fila: `0.3041`
+- Recall no mesmo tamanho de fila: `0.3590`
+- Lift de PR-AUC do modelo vs baseline: `2.22x`
 
 Esse baseline é simples, interpretável e plausível para uma operação real. A comparação mostra que o modelo agrega sinal além de uma regra manual de histórico.
 
 ## Threshold
 
-O threshold `0.30` é uma referência inicial baseada em F1 no holdout. Ele cria uma fila acionável de aproximadamente `8,0%` dos casos avaliados.
+O threshold `0.25` é uma referência inicial baseada em F1 na validação temporal. Ele cria uma fila acionável de aproximadamente `7,4%` dos casos avaliados.
 
 - Threshold menor: mais casos acionados, maior recall e maior esforço operacional.
 - Threshold maior: menos casos acionados, maior seletividade e maior risco de deixar inadimplentes fora da fila.
@@ -57,7 +62,7 @@ Em produção, o threshold deve ser revisado conforme capacidade do time, custo 
 
 ## Calibração
 
-- Brier Score: `0.0329`
+- Brier Score: `0.0397`
 
 O score é útil principalmente para ranking e priorização. A leitura como probabilidade absoluta deve ser feita com cautela, pois exigiria monitoramento e recalibração periódica em produção.
 
@@ -92,7 +97,7 @@ Essa análise não é fairness formal. Ela serve para identificar recortes em qu
 
 ## Limitações
 
-- Validação temporal ainda não é oficial.
+- A validação temporal foi implementada, mas ainda não substitui validação em produção com acompanhamento de ações e resultados reais.
 - Dados vêm de um desafio técnico público, não de produção.
 - Modelo pode capturar associações históricas, não causalidade.
 - Modelo final versionado tem cerca de 66 MB.
@@ -110,8 +115,8 @@ Essa análise não é fairness formal. Ela serve para identificar recortes em qu
 
 ## Próximos Passos
 
-- Implementar validação temporal oficial.
-- Recalibrar score em janela temporal.
+- Monitorar a validação temporal em novas safras.
+- Recalibrar score periodicamente se for usado como probabilidade absoluta.
 - Avaliar modelo menor para reduzir o artefato público.
 - Criar monitoramento de drift e performance.
 - Medir impacto financeiro/operacional da fila priorizada.
