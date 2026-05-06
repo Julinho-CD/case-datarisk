@@ -86,7 +86,7 @@ quanto maior o valor, maior a prioridade de análise.
         best3 = comparison[["model_name", "pr_auc", "roc_auc", "best_threshold"]].head(3).copy()
         best3.columns = ["Modelo", "PR-AUC", "ROC-AUC", "Melhor threshold"]
         st.markdown("**Melhores runs do benchmark**")
-        st.dataframe(best3, width="stretch")
+        st.table(best3)
 
     baseline_df = loaders.load_baseline_comparison()
     if baseline_df is not None and len(baseline_df) >= 2:

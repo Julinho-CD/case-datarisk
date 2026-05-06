@@ -2,9 +2,18 @@
 
 App publicado: <https://case-datarisk-jdfxfrycsxjsqij3ghcvva.streamlit.app/>
 
-Projeto de portfólio para vaga de Cientista de Dados Júnior. A solução transforma dados cadastrais, financeiros e históricos de pagamento em um score para priorizar clientes ou faturas com maior risco de inadimplência de 5 ou mais dias.
+Projeto end-to-end de Ciência de Dados para priorizar risco de inadimplência de 5+ dias, usando validação temporal, baseline de negócio, análise de threshold, calibração inicial, estabilidade por segmento e app Streamlit.
 
 O objetivo não é automatizar uma decisão de crédito. O modelo apoia uma fila priorizada de cobrança, revisão de risco ou acompanhamento preventivo, com revisão humana e ajuste de threshold conforme capacidade operacional.
+
+![Demo do app](docs/images/app_demo.gif)
+
+**Diferenciais do projeto**
+
+- Validação temporal oficial, simulando treino no passado e avaliação em safras futuras.
+- Comparação com baseline de negócio baseado em histórico de atraso.
+- Discussão operacional de threshold, fila priorizada e trade-off entre precisão e recall.
+- Model Card, documentação de artefatos, CI e app público com fallback de predição.
 
 ## Como avaliar este projeto em 2 minutos
 
@@ -161,14 +170,23 @@ python -m src.evaluate
 
 O histórico completo de MLflow não fica versionado. Para portfólio, o repositório mantém apenas métricas oficiais, gráficos principais, comparação final, predições de validação, scores pré-computados pequenos e o modelo público necessário para a demo.
 
-## Screenshots
+## Screenshots do app
 
-Ainda não há screenshots reais versionados. O fluxo de captura manual está documentado em `docs/images/README.md`; ao publicar a versão final do app, capture e versione:
+### Visão Executiva
 
-- `docs/images/app_executive.png`
-- `docs/images/app_modeling.png`
-- `docs/images/app_stability.png`
-- `docs/images/app_prediction.png`
+![Visão Executiva](docs/images/app_executive.png)
+
+### Modelagem e threshold
+
+![Modelagem e threshold](docs/images/app_modeling.png)
+
+### Estabilidade por segmento
+
+![Estabilidade por segmento](docs/images/app_stability.png)
+
+### Predição e simulação
+
+![Predição e simulação](docs/images/app_prediction.png)
 
 ## Documentos
 
@@ -179,4 +197,5 @@ Ainda não há screenshots reais versionados. O fluxo de captura manual está do
 - Release V2: `docs/releases/v2.md`
 - Release V3: `docs/releases/v3.md`
 - Release V4: `docs/releases/v4_temporal_validation.md`
+- Release V5: `docs/releases/v5_final_polish.md`
 - Checklist de deploy: `docs/deployment_checklist.md`

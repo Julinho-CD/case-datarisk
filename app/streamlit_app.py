@@ -37,8 +37,16 @@ def render_style(enabled: bool = False):
         border-radius: 16px;
         padding: 0.45rem 0.7rem;
     }
+    div[data-testid="stMetric"] * {
+        color: #F8FAFC !important;
+    }
+    div[data-testid="stMetricLabel"] p {
+        color: #CBD5E1 !important;
+        font-weight: 600;
+    }
     div[data-testid="stMetricValue"] {
         font-size: 1.35rem;
+        font-weight: 700;
     }
     div[data-testid="stAlert"] {
         border: 1px solid rgba(148,163,184,0.35) !important;
@@ -61,12 +69,30 @@ def render_style(enabled: bool = False):
     div[data-testid="stExpander"] summary p {
         font-weight: 600;
         letter-spacing: 0.01em;
+        color: #F8FAFC !important;
     }
     div[data-testid="stExpander"] details[open] {
         border-color: rgba(59,130,246,0.26);
     }
     div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] {
         padding-top: 0.2rem;
+    }
+    div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] * {
+        color: #E2E8F0 !important;
+    }
+    div[data-testid="stToolbar"] {
+        visibility: hidden;
+    }
+    @media (max-width: 700px) {
+        div[data-testid="stMetric"] {
+            padding: 0.55rem 0.65rem;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.15rem;
+        }
+        div[data-testid="stHorizontalBlock"] {
+            gap: 0.35rem;
+        }
     }
     </style>
     """

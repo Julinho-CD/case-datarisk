@@ -70,7 +70,7 @@ def _score_with_model() -> tuple[pd.DataFrame | None, str | None]:
 
     pred_df[TARGET_COL] = test_prob
     pred_df["SAFRA_REF"] = pd.to_datetime(pred_df["SAFRA_REF"], errors="coerce").astype(str)
-    return pred_df, f"Modelo oficial carregado e usado para pontuar a base (`{model_source_ref}`)."
+    return pred_df, "Modelo oficial carregado e usado para pontuar a base."
 
 
 def render_page(selected_row: dict | None):
