@@ -1,5 +1,26 @@
 # Case Datarisk - Priorização de Risco de Inadimplência
 
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
+[![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)](https://case-datarisk-jdfxfrycsxjsqij3ghcvva.streamlit.app/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white)](requirements.txt)
+[![Tests](https://img.shields.io/badge/tests-pytest-0A7E07)](tests/)
+[![License](https://img.shields.io/badge/license-see%20LICENSE-blue)](LICENSE)
+
+## Executive Summary
+
+| Area | Summary |
+|---|---|
+| Business problem | Credit, collection and risk teams need to prioritize which invoices or customers deserve earlier review when operational capacity is limited. |
+| Objective | Estimate the risk of payment delay of `5+` days and support a prioritized queue for collection, risk review or preventive follow-up. |
+| Approach | End-to-end supervised ML project with data ingestion, feature engineering, model comparison, temporal validation, business baseline, threshold analysis, calibration check, segment stability analysis, model card and Streamlit app. |
+| Main model | `Random Forest` without SMOTE, selected by PR-AUC. |
+| Validation strategy | Temporal holdout: train on `2018-08` to `2020-12` and validate on `2021-01` to `2021-06`. |
+| Main metrics | PR-AUC `0.5546`, ROC-AUC `0.9217`, threshold `0.25`, precision `0.5467`, recall `0.6455`, F1 `0.5920`, business baseline PR-AUC `0.2496`, PR-AUC lift vs baseline `2.22x`. |
+| Deployment | Public Streamlit app with executive view, modeling/threshold view, segment stability view and prediction simulation. |
+| What this project demonstrates | Business framing, reproducible ML workflow, imbalanced classification evaluation, baseline comparison, operational threshold trade-offs, responsible score communication, model documentation and portfolio-ready deployment. |
+
+The model does **not** automate credit decisions. Its score supports a human-reviewed priority queue, and the operating threshold should be adjusted according to team capacity, intervention cost and risk tolerance. In a real environment, the model would require drift monitoring, recalibration and periodic review before continued use.
+
 App publicado: <https://case-datarisk-jdfxfrycsxjsqij3ghcvva.streamlit.app/>
 
 Projeto end-to-end de Ciência de Dados para priorizar risco de inadimplência de 5+ dias, usando validação temporal, baseline de negócio, análise de threshold, calibração inicial, estabilidade por segmento e app Streamlit.
@@ -14,6 +35,15 @@ O objetivo não é automatizar uma decisão de crédito. O modelo apoia uma fila
 - Comparação com baseline de negócio baseado em histórico de atraso.
 - Discussão operacional de threshold, fila priorizada e trade-off entre precisão e recall.
 - Model Card, documentação de artefatos, CI e app público com fallback de predição.
+
+## Recruiter / Hiring Manager Quick View
+
+1. Open the Streamlit app: <https://case-datarisk-jdfxfrycsxjsqij3ghcvva.streamlit.app/>.
+2. Read the executive view to understand the business problem and main result.
+3. Compare the model against the business baseline based on previous delay history.
+4. Review the threshold trade-off between queue size, precision and recall.
+5. Check stability by segment to see where monitoring should be more careful.
+6. Read `MODEL_CARD.md` for intended use, non-recommended uses and limitations.
 
 ## Como avaliar este projeto em 2 minutos
 
